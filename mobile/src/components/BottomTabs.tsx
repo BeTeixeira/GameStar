@@ -119,7 +119,7 @@ export default function BottomTabs() {
                 </View>
               )}
             </View>
-            <Text style={{ fontSize: 10, lineHeight: 14, color, fontWeight: active ? "700" : "400", marginTop: 2 }}>{tab.label}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 10, paddingVertical: 1, color, fontWeight: active ? "700" : "400", marginTop: 1 }}>{tab.label}</Text>
           </TouchableOpacity>
         );
       })}
