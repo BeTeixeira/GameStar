@@ -10,6 +10,8 @@ type GamesContextValue = {
   getGame: (id: string) => Game | undefined;
 };
 
+const PAGE_SIZE = 100;
+
 const GamesContext = createContext<GamesContextValue | undefined>(undefined);
 
 // Catálogo de jogos vindo de GET /api/v1/games.
@@ -22,8 +24,14 @@ export function GamesProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.get<ApiGame[]>("/api/v1/games?limit=100");
-      setGames(data.map(mapApiGame));
+      // A API devolve no máximo 100 por página: busca até acabar
+      const all: ApiGame[] = [];
+      for (let skip = 0; ; skip += PAGE_SIZE) {
+        const page = await api.get<ApiGame[]>(`/api/v1/games?limit=${PAGE_SIZE}&skip=${skip}`);
+        all.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
+      setGames(all.map(mapApiGame));
     } catch (e: any) {
       setError(e.message ?? "Erro ao carregar jogos");
     } finally {
