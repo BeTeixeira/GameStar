@@ -140,6 +140,7 @@ export type ApiPublicProfile = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  banner_url?: string | null; // fundo do perfil (APIs antigas não mandam)
   bio: string | null;
   account_type: AccountType;
   expertise_area: ExpertArea | null;

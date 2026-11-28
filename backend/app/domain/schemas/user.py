@@ -116,6 +116,7 @@ class PublicProfile(BaseModel):
     username: str
     display_name: str | None = None
     avatar_url: str | None = None
+    banner_url: str | None = None
     bio: str | None = None
     account_type: AccountType = AccountType.normal
     expertise_area: ExpertArea | None = None
