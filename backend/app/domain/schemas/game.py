@@ -1,7 +1,12 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, field_validator
+
+MAX_SCREENSHOTS = 20
+ScreenshotUrl = Annotated[str, Field(min_length=1, max_length=500)]
 
 
 class GameCreate(BaseModel):
@@ -11,6 +16,7 @@ class GameCreate(BaseModel):
     release_date: date | None = None
     description: str | None = None
     cover_image_url: str | None = Field(None, max_length=500)
+    screenshots: list[ScreenshotUrl] = Field(default_factory=list, max_length=MAX_SCREENSHOTS)
 
 
 class GameUpdate(BaseModel):
@@ -20,6 +26,13 @@ class GameUpdate(BaseModel):
     release_date: date | None = None
     description: str | None = None
     cover_image_url: str | None = Field(None, max_length=500)
+    screenshots: list[ScreenshotUrl] | None = Field(None, max_length=MAX_SCREENSHOTS)
+
+    @field_validator("screenshots")
+    @classmethod
+    def _null_clears_gallery(cls, value: list[str] | None) -> list[str]:
+        # "screenshots": null apaga a galeria (a coluna não aceita nulo)
+        return value or []
 
 
 class GameResponse(BaseModel):
@@ -32,4 +45,5 @@ class GameResponse(BaseModel):
     release_date: date | None
     description: str | None
     cover_image_url: str | None
+    screenshots: list[str] = []
     created_at: datetime

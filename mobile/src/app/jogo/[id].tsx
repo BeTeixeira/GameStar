@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   View,
   Text,
-  Image,
   FlatList,
   TextInput,
   TouchableOpacity,
@@ -25,6 +24,8 @@ import StarRating from "../../components/StarRating";
 import FilterPills from "../../components/FilterPills";
 import ReportModal from "../../components/ReportModal";
 import Tag from "../../components/Tag";
+import GameCover from "../../components/GameCover";
+import ScreenshotGallery from "../../components/ScreenshotGallery";
 import { confirmAction, formatDate } from "../../utils/confirm";
 import { actionErrorMessage } from "../../utils/errors";
 
@@ -221,14 +222,7 @@ export default function DetalheJogo() {
             </TouchableOpacity>
 
             {/* Capa vinda de cover_image_url no backend */}
-            {game.image ? (
-              <Image source={game.image} style={styles.cover} resizeMode="cover" />
-            ) : (
-              <View style={[styles.cover, styles.coverPlaceholder, { backgroundColor: colors.card }]}>
-                {/* TEXTO EDITÁVEL */}
-                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Sem imagem</Text>
-              </View>
-            )}
+            <GameCover image={game.image} />
 
             <Text style={[styles.title, { color: colors.textPrimary }]}>{game.title}</Text>
             <Text style={[styles.genre, { color: colors.textSecondary }]}>{meta}</Text>
@@ -259,6 +253,8 @@ export default function DetalheJogo() {
             <Text style={[styles.synopsis, { color: colors.textSecondary }]}>
               {game.description || "Sem sinopse cadastrada."}
             </Text>
+
+            <ScreenshotGallery screenshots={game.screenshots} />
 
             {/* TEXTO EDITÁVEL */}
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Notas</Text>
@@ -504,8 +500,6 @@ export default function DetalheJogo() {
 const styles = StyleSheet.create({
   content: { padding: 12 },
   backRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
-  cover: { width: "100%", height: 160, borderRadius: 10, marginBottom: 12 },
-  coverPlaceholder: { alignItems: "center", justifyContent: "center" },
   title: { fontSize: 17, fontWeight: "700" },
   genre: { fontSize: 11, marginBottom: 4 },
   sectionTitle: { fontSize: 13, fontWeight: "600", marginTop: 10, marginBottom: 6 },
