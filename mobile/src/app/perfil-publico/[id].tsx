@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Screen from "../../components/Screen";
 import BackBar from "../../components/BackBar";
@@ -9,11 +10,12 @@ import StatTile from "../../components/StatTile";
 import ProfileGameSection from "../../components/ProfileGameSection";
 import ModerationActions from "../../components/moderation/ModerationActions";
 import BadgeImage from "../../components/BadgeImage";
+import FriendButton from "../../components/FriendButton";
 import { BADGE_IMAGES } from "../../data/badgeImages";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 import { useFollow } from "../../context/FollowContext";
-import { api } from "../../services/api";
+import { api, mediaUrl } from "../../services/api";
 import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, Review, mapApiReview } from "../../types";
 import { confirmAction } from "../../utils/confirm";
 
@@ -85,6 +87,17 @@ export default function PerfilPublico() {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {!!error && <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text>}
+          {/* FUNDO DO PERFIL — o mesmo que a pessoa escolheu no próprio perfil (GIF continua animado) */}
+          {!!mediaUrl(profile.banner_url) && (
+            <View style={[styles.banner, { backgroundColor: colors.card }]}>
+              <Image
+                source={{ uri: mediaUrl(profile.banner_url)! }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                autoplay
+              />
+            </View>
+          )}
           <View style={styles.identity}>
             <Avatar avatarUrl={profile.avatar_url} name={name} size={64} />
             <View style={{ flex: 1, gap: 4 }}>
@@ -137,6 +150,11 @@ export default function PerfilPublico() {
             </TouchableOpacity>
           )}
 
+          {/* AMIZADE — entre contas normais; especialistas usam "Seguir" e não têm amigos */}
+          {!isMe && !isExpert && me?.accountType !== "especialista" && (
+            <FriendButton userId={profile.id} username={profile.username} />
+          )}
+
           <ModerationActions profile={profile} onChange={setProfile} />
 
           <Text style={[styles.section, { color: colors.textPrimary }]}>{isExpert ? "Análises" : "Comentários"}</Text>
@@ -162,6 +180,7 @@ export default function PerfilPublico() {
 const styles = StyleSheet.create({
   content: { padding: 14, gap: 12 },
   identity: { flexDirection: "row", alignItems: "center", gap: 12 },
+  banner: { width: "100%", height: 120, borderRadius: 10, overflow: "hidden" },
   tag: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10 },

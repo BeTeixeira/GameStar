@@ -107,3 +107,22 @@ async def test_list_users_filter_other_types(
     assert resp.json() == []
     resp = await client.get(f"{API}/users?type=invalido", headers=admin_headers)
     assert resp.status_code == 422
+
+
+async def test_profile_shows_banner_to_other_users(client: AsyncClient, upload_dir) -> None:
+    # O perfil aberto pelo nome no comentário mostra o fundo de quem comentou
+    target_id, target_headers = await register_and_login(client, "com_fundo")
+    _, viewer_headers = await register_and_login(client, "ve_fundo")
+    webp = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 64
+
+    resp = await client.get(f"{API}/users/{target_id}/profile", headers=viewer_headers)
+    assert resp.json()["banner_url"] is None
+
+    resp = await client.put(
+        f"{API}/users/me/banner", files={"file": ("fundo.webp", webp, "image/webp")}, headers=target_headers
+    )
+    assert resp.status_code == 200, resp.text
+    uploaded = resp.json()["banner_url"]
+
+    resp = await client.get(f"{API}/users/{target_id}/profile", headers=viewer_headers)
+    assert resp.json()["banner_url"] == uploaded
