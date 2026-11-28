@@ -93,6 +93,7 @@ export type Game = {
   year: number | null;
   description: string;
   image: { uri: string } | null; // capa vinda de cover_image_url
+  screenshots: string[]; // fotos da galeria da página do jogo
 };
 
 export type Review = {
@@ -165,6 +166,7 @@ export type ApiGame = {
   release_date: string | null;
   description: string | null;
   cover_image_url: string | null;
+  screenshots?: string[];
   created_at: string;
 };
 
@@ -319,6 +321,7 @@ export function mapApiGame(g: ApiGame): Game {
     year: g.release_date ? parseInt(g.release_date.split("-")[0], 10) : null,
     description: g.description ?? "",
     image: g.cover_image_url ? { uri: g.cover_image_url } : null,
+    screenshots: g.screenshots ?? [],
   };
 }
 
