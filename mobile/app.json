@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "plugins": [
+      ["expo-navigation-bar", { "hidden": true }],
       [
         "expo-splash-screen",
         {

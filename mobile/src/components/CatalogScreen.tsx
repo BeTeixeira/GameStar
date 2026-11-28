@@ -14,6 +14,16 @@ import { useLibrary } from "../context/LibraryContext";
 
 type ExpertFilter = "todos" | "nao_analisados";
 
+const ALL_GENRES = "__todos__";
+
+// Gêneros da Steam ficam juntos no campo genre ("Ação, Aventura, RPG")
+export function gameGenres(g: Game): string[] {
+  return g.genre
+    .split(/[,/]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
 // TEXTO EDITÁVEL — filtros do catálogo do especialista
 const EXPERT_FILTERS: { value: ExpertFilter; label: string }[] = [
   { value: "todos", label: "TODOS" },
@@ -30,10 +40,23 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const { myReviewFor } = useLibrary();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpertFilter>("todos");
+  const [genre, setGenre] = useState<string>(ALL_GENRES);
+
+  // Categorias do catálogo, das mais comuns para as menos comuns
+  const genreOptions = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const g of games) for (const x of gameGenres(g)) count.set(x, (count.get(x) ?? 0) + 1);
+    const sorted = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return [
+      { value: ALL_GENRES, label: "TODOS" },
+      ...sorted.map(([name]) => ({ value: name, label: name.toUpperCase() })),
+    ];
+  }, [games]);
 
   const filteredGames = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const base = expert && filter === "nao_analisados" ? games.filter((g) => !myReviewFor(g.id)) : games;
+    let base = expert && filter === "nao_analisados" ? games.filter((g) => !myReviewFor(g.id)) : games;
+    if (genre !== ALL_GENRES) base = base.filter((g) => gameGenres(g).includes(genre));
     if (!q) return base;
     return base.filter(
       (g) =>
@@ -41,9 +64,9 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
         g.developer.toLowerCase().includes(q) ||
         g.genre.toLowerCase().includes(q)
     );
-  }, [games, query, expert, filter, myReviewFor]);
+  }, [games, query, expert, filter, myReviewFor, genre]);
 
-  const subtitle = (g: Game) => [g.genre, g.year].filter(Boolean).join(" · ") || g.developer;
+  const subtitle = (g: Game) => [gameGenres(g).slice(0, 2).join(", "), g.year].filter(Boolean).join(" · ") || g.developer;
 
   const renderEmpty = () => {
     if (isLoading) return <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />;
@@ -73,9 +96,11 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
         {expert && <FilterPills<ExpertFilter> options={EXPERT_FILTERS} selected={filter} onSelect={setFilter} />}
 
+        {genreOptions.length > 1 && <FilterPills<string> options={genreOptions} selected={genre} onSelect={setGenre} />}
+
         {/* TEXTO EDITÁVEL — título da lista */}
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-          {query ? "Resultados da busca" : expert ? "Catálogo" : "Jogos recomendados"}
+          {query ? "Resultados da busca" : genre !== ALL_GENRES ? genre : expert ? "Catálogo" : "Jogos recomendados"}
         </Text>
 
         <FlatList

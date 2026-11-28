@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { NavigationBar } from "expo-navigation-bar";
 import { ThemeProvider, useAppTheme } from "../theme/ThemeContext";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import { GamesProvider } from "../context/GamesContext";
@@ -34,6 +35,8 @@ function RootStack() {
     <>
       {/* Tema único escuro: texto da barra de status sempre claro */}
       <StatusBar style="light" />
+      {/* Esconde a barra de navegação do Android; ela volta ao deslizar de baixo para cima */}
+      <NavigationBar hidden />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="index" />
