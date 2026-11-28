@@ -35,7 +35,8 @@ export default function FilterPills<T extends string>({ options, selected, onSel
               { backgroundColor: active ? colors.pillActive : colors.pillInactive, borderColor: colors.cardBorder },
             ]}
           >
-            <Text style={{ fontSize: 11, color: active ? colors.pillTextActive : colors.pillTextInactive }}>
+            {/* lineHeight com folga: sem ele o Android corta a parte de baixo de Ç, Ã e afins */}
+            <Text style={{ fontSize: 11, lineHeight: 16, color: active ? colors.pillTextActive : colors.pillTextInactive }}>
               {opt.label}
             </Text>
           </TouchableOpacity>

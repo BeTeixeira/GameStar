@@ -15,7 +15,7 @@ export default function Tag({ label, tone = "accent" }: Props) {
   }[tone];
   return (
     <View style={[styles.tag, { backgroundColor: map.bg, borderColor: map.border }]}>
-      <Text style={{ fontSize: 9, fontWeight: "700", color: map.fg }}>{label}</Text>
+      <Text style={{ fontSize: 9, lineHeight: 13, fontWeight: "700", color: map.fg }}>{label}</Text>
     </View>
   );
 }
