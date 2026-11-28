@@ -35,8 +35,13 @@ export default function FilterPills<T extends string>({ options, selected, onSel
               { backgroundColor: active ? colors.pillActive : colors.pillInactive, borderColor: colors.cardBorder },
             ]}
           >
-            {/* lineHeight com folga: sem ele o Android corta a parte de baixo de Ç, Ã e afins */}
-            <Text style={{ fontSize: 11, lineHeight: 16, color: active ? colors.pillTextActive : colors.pillTextInactive }}>
+            {/* Espaço no próprio texto (e não só no botão): algumas fontes do Android (ex.: Samsung)
+                desenham Ç, Ã, g e p além da linha e o corte acontecia aí. A fonte do sistema
+                pode crescer, mas no máximo 1,3x, para não estourar o botão. */}
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[styles.label, { color: active ? colors.pillTextActive : colors.pillTextInactive }]}
+            >
               {opt.label}
             </Text>
           </TouchableOpacity>
@@ -50,5 +55,6 @@ const styles = StyleSheet.create({
   // flexGrow 0: sem isso o ScrollView ocupa a altura toda e estica os chips
   scroll: { flexGrow: 0 },
   row: { gap: 6, paddingBottom: 10, alignItems: "center" },
-  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
+  pill: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20, borderWidth: 1, justifyContent: "center" },
+  label: { fontSize: 11, paddingVertical: 2, includeFontPadding: true, textAlignVertical: "center" },
 });
