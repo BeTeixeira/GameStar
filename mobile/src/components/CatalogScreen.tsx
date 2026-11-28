@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import Screen from "./Screen";
@@ -7,6 +8,8 @@ import { useGames } from "../context/GamesContext";
 import { Game } from "../types";
 import TopBar from "./TopBar";
 import GameCard from "./GameCard";
+import GameGridCard from "./GameGridCard";
+import { CatalogLayout, loadCatalogLayout, saveCatalogLayout } from "../services/preferences";
 import SearchBar from "./SearchBar";
 import FilterPills from "./FilterPills";
 import BottomTabs from "./BottomTabs";
@@ -41,6 +44,19 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpertFilter>("todos");
   const [genre, setGenre] = useState<string>(ALL_GENRES);
+  // Modo de exibição: lista (padrão) ou grade com capas, duas por linha
+  const [layout, setLayout] = useState<CatalogLayout>("list");
+  const isGrid = layout === "grid";
+
+  useEffect(() => {
+    loadCatalogLayout().then(setLayout);
+  }, []);
+
+  const toggleLayout = () => {
+    const next: CatalogLayout = isGrid ? "list" : "grid";
+    setLayout(next);
+    saveCatalogLayout(next);
+  };
 
   // Categorias do catálogo, das mais comuns para as menos comuns
   const genreOptions = useMemo(() => {
@@ -65,6 +81,11 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
         g.genre.toLowerCase().includes(q)
     );
   }, [games, query, expert, filter, myReviewFor, genre]);
+
+  // Na grade, um número ímpar de jogos deixaria o último card com a largura toda:
+  // um espaço vazio (null) completa a última linha
+  const listData: (Game | null)[] =
+    isGrid && filteredGames.length % 2 === 1 ? [...filteredGames, null] : filteredGames;
 
   const subtitle = (g: Game) => [gameGenres(g).slice(0, 2).join(", "), g.year].filter(Boolean).join(" · ") || g.developer;
 
@@ -98,14 +119,30 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
         {genreOptions.length > 1 && <FilterPills<string> options={genreOptions} selected={genre} onSelect={setGenre} />}
 
-        {/* TEXTO EDITÁVEL — título da lista */}
-        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-          {query ? "Resultados da busca" : genre !== ALL_GENRES ? genre : expert ? "Catálogo" : "Jogos recomendados"}
-        </Text>
+        <View style={styles.titleRow}>
+          {/* TEXTO EDITÁVEL — título da lista */}
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {query ? "Resultados da busca" : genre !== ALL_GENRES ? genre : expert ? "Catálogo" : "Jogos recomendados"}
+          </Text>
+          {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
+          <TouchableOpacity
+            onPress={toggleLayout}
+            hitSlop={10}
+            style={[styles.layoutToggle, { borderColor: isGrid ? colors.accent : colors.cardBorder }]}
+            accessibilityLabel={isGrid ? "Mostrar em lista" : "Mostrar em grade"}
+          >
+            <Ionicons name={isGrid ? "grid" : "grid-outline"} size={14} color={isGrid ? colors.accent : colors.textSecondary} />
+            <Text style={{ fontSize: 11, color: isGrid ? colors.accent : colors.textSecondary }}>Grade</Text>
+          </TouchableOpacity>
+        </View>
 
         <FlatList
-          data={filteredGames}
-          keyExtractor={(item) => item.id}
+          // numColumns não muda em uma FlatList já montada: a key força remontar
+          key={layout}
+          numColumns={isGrid ? 2 : 1}
+          columnWrapperStyle={isGrid ? styles.gridRow : undefined}
+          data={listData}
+          keyExtractor={(item) => item?.id ?? "grid-spacer"}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={
@@ -113,7 +150,17 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
           }
           ListEmptyComponent={renderEmpty}
           renderItem={({ item }) => {
+            if (!item) return <View style={{ flex: 1 }} />;
             const mine = expert ? myReviewFor(item.id) : undefined;
+            if (isGrid)
+              return (
+                <GameGridCard
+                  game={item}
+                  rating={mine?.rating}
+                  badge={mine ? "Analisado" : undefined}
+                  onPress={() => router.push(`/jogo/${item.id}`)}
+                />
+              );
             return (
             <GameCard
               game={item}
@@ -134,7 +181,18 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
 const styles = StyleSheet.create({
   content: { flex: 1, padding: 12 },
-  sectionTitle: { fontSize: 13, fontWeight: "600", marginBottom: 8 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  sectionTitle: { fontSize: 13, fontWeight: "600", flexShrink: 1 },
+  layoutToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  gridRow: { gap: 12 },
   empty: { alignItems: "center", gap: 10, marginTop: 16 },
   emptyText: { fontSize: 12, textAlign: "center", marginTop: 16 },
   retry: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },

@@ -257,7 +257,13 @@ export default function Perfil() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* ================= CABEÇALHO: FUNDO + FOTO ================= */}
         <View style={[styles.headerCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <TouchableOpacity activeOpacity={0.85} onPress={() => changeImage("banner")} disabled={!!uploading}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => changeImage("banner")}
+            // segurar remove o fundo atual
+            onLongPress={user.bannerUrl ? () => setRemoveImageOpen("banner") : undefined}
+            disabled={!!uploading}
+          >
             <View style={[styles.banner, { backgroundColor: colors.pillActive }]}>
               {bannerUri ? (
                 <Image source={{ uri: bannerUri }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
@@ -273,7 +279,13 @@ export default function Perfil() {
           </TouchableOpacity>
 
           <View style={styles.identity}>
-            <TouchableOpacity onPress={() => changeImage("avatar")} activeOpacity={0.85} disabled={!!uploading}>
+            <TouchableOpacity
+              onPress={() => changeImage("avatar")}
+              // segurar remove a foto atual
+              onLongPress={user.avatarUrl ? () => setRemoveImageOpen("avatar") : undefined}
+              activeOpacity={0.85}
+              disabled={!!uploading}
+            >
               <Avatar avatarUrl={user.avatarUrl} name={shownName} size={84} borderColor={colors.card} />
               <View style={[styles.cameraBadge, { backgroundColor: colors.accent, borderColor: colors.card }]}>
                 {uploading === "avatar" ? (
@@ -325,6 +337,17 @@ export default function Perfil() {
           </View>
         </View>
 
+        {/* FOTO E FUNDO — toque para trocar, segure para remover. TEXTO EDITÁVEL */}
+        <Text style={[styles.helper, styles.imageHint, { color: colors.textSecondary }]}>
+          Toque na foto ou no fundo para trocar e segure para remover. PNG, JPG, WebP ou GIF animado (foto até{" "}
+          {MAX_MB.avatar} MB, fundo até {MAX_MB.banner} MB).
+        </Text>
+        {imageMessage && (
+          <Text style={[styles.feedback, styles.imageHint, { color: imageMessage.ok ? colors.accent : colors.danger }]}>
+            {imageMessage.text}
+          </Text>
+        )}
+
         {/* ATALHO DE NAVEGAÇÃO — especialista vê a própria vitrine (tela /perfil-publico/[id]);
             conta normal abre o pedido para virar especialista (tela /pedir-especialista). */}
         {isExpert ? (
@@ -364,39 +387,6 @@ export default function Perfil() {
               <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ir para a loja</Text>
             </TouchableOpacity>
           </View>
-        </SectionCard>
-
-        {/* ================= 1. FOTO E FUNDO ================= */}
-        <SectionCard title="Foto e fundo" icon="images-outline">
-          <View style={styles.imageButtons}>
-            <PillButton label="Alterar foto" color={colors.accent} onPress={() => changeImage("avatar")} />
-            {user.avatarUrl && (
-              <PillButton
-                label="Remover foto"
-                color={colors.textSecondary}
-                onPress={() => setRemoveImageOpen("avatar")}
-              />
-            )}
-          </View>
-          <View style={styles.imageButtons}>
-            <PillButton label="Alterar fundo" color={colors.accent} onPress={() => changeImage("banner")} />
-            {user.bannerUrl && (
-              <PillButton
-                label="Remover fundo"
-                color={colors.textSecondary}
-                onPress={() => setRemoveImageOpen("banner")}
-              />
-            )}
-          </View>
-          {/* TEXTO EDITÁVEL */}
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>
-            PNG, JPG, WebP ou GIF animado. Foto até {MAX_MB.avatar} MB, fundo até {MAX_MB.banner} MB.
-          </Text>
-          {imageMessage && (
-            <Text style={[styles.feedback, { color: imageMessage.ok ? colors.accent : colors.danger }]}>
-              {imageMessage.text}
-            </Text>
-          )}
         </SectionCard>
 
         {/* ================= 2. DADOS PESSOAIS ================= */}
@@ -632,14 +622,6 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-function PillButton({ label, color, onPress }: { label: string; color: string; onPress: () => void }) {
-  return (
-    <TouchableOpacity onPress={onPress} style={[styles.pillButton, { borderColor: color }]}>
-      <Text style={{ fontSize: 11, color }}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const { colors } = useAppTheme();
   return (
@@ -702,9 +684,8 @@ const styles = StyleSheet.create({
   stat: { alignItems: "center" },
   statValue: { fontSize: 18, fontWeight: "700" },
   statLabel: { fontSize: 11 },
-  imageButtons: { flexDirection: "row", gap: 8, marginBottom: 8 },
-  pillButton: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6 },
   helper: { fontSize: 11, lineHeight: 16 },
+  imageHint: { marginHorizontal: 4, marginBottom: 8 },
   feedback: { fontSize: 11, marginTop: 6, marginBottom: 6 },
   center: { textAlign: "center" },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6 },
