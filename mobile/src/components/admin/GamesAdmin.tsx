@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View, Text, Image, FlatList, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -7,6 +7,7 @@ import { useGames } from "../../context/GamesContext";
 import { api } from "../../services/api";
 import { Game } from "../../types";
 import { confirmAction } from "../../utils/confirm";
+import SearchBar from "../SearchBar";
 
 // Aba "Jogos" do painel do admin: lista o catálogo, abre o formulário
 // (src/app/admin/jogo.tsx) para criar/editar e exclui jogos.
@@ -15,6 +16,13 @@ export default function GamesAdmin() {
   const router = useRouter();
   const { games, isLoading, refresh } = useGames();
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return games;
+    return games.filter((g) => g.title.toLowerCase().includes(q) || g.developer.toLowerCase().includes(q));
+  }, [games, query]);
 
   const deleteGame = (game: Game) =>
     confirmAction(`Excluir "${game.title}"? As avaliações desse jogo também serão apagadas.`, async () => {
@@ -29,7 +37,8 @@ export default function GamesAdmin() {
 
   return (
     <FlatList
-      data={games}
+      data={filtered}
+      keyboardShouldPersistTaps="handled"
       keyExtractor={(g) => g.id}
       refreshing={isLoading}
       onRefresh={refresh}
@@ -44,11 +53,15 @@ export default function GamesAdmin() {
             <Text style={styles.newButtonText}>Novo jogo</Text>
           </TouchableOpacity>
           {error && <Text style={[styles.error, { color: colors.danger }]}>{error}</Text>}
+          {/* TEXTO EDITÁVEL — placeholder da busca do admin */}
+          <SearchBar value={query} onChangeText={setQuery} placeholder={`Buscar entre ${games.length} jogos...`} />
         </View>
       }
       ListEmptyComponent={
         isLoading ? null : (
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Nenhum jogo cadastrado.</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+            {query ? `Nenhum jogo encontrado para "${query}".` : "Nenhum jogo cadastrado."}
+          </Text>
         )
       }
       renderItem={({ item }) => (
