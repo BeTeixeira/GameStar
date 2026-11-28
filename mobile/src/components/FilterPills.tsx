@@ -52,8 +52,10 @@ export default function FilterPills<T extends string>({ options, selected, onSel
 }
 
 const styles = StyleSheet.create({
-  // flexGrow 0: sem isso o ScrollView ocupa a altura toda e estica os chips
-  scroll: { flexGrow: 0 },
+  // flexGrow 0: sem isso o ScrollView ocupa a altura toda e estica os chips.
+  // flexShrink 0: sem isso a lista logo abaixo (flex: 1) espreme a fileira e
+  // corta a parte de baixo dos chips.
+  scroll: { flexGrow: 0, flexShrink: 0 },
   row: { gap: 6, paddingBottom: 10, alignItems: "center" },
   pill: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20, borderWidth: 1, justifyContent: "center" },
   label: { fontSize: 11, paddingVertical: 2, includeFontPadding: true, textAlignVertical: "center" },
