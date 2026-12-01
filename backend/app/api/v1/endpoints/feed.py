@@ -4,10 +4,15 @@ from fastapi import APIRouter, Query
 
 from app.api.dependencies import CurrentUser, FeedServiceDep
 from app.api.v1.endpoints.reviews import to_review_response
-from app.domain.schemas.feed import FeedInviteGame, FeedItem, FeedPage
+from app.domain.interfaces.review_repository import GameRatingSummary
+from app.domain.schemas.feed import FeedGameRating, FeedInviteGame, FeedItem, FeedPage
 
 # Feed de comentários (aba Feed do app): um comentário por tela, sorteado pela semente.
 router = APIRouter(prefix="/feed", tags=["feed"])
+
+
+def _rating(summary: GameRatingSummary | None) -> FeedGameRating | None:
+    return FeedGameRating.model_validate(summary) if summary is not None else None
 
 
 @router.get("", response_model=FeedPage)
@@ -22,7 +27,11 @@ async def get_feed(
         uuid.UUID(current_user_id), seed=seed, page=page, invites=invites
     )
     items = [
-        FeedItem(kind="review", review=to_review_response(entry.review))
+        FeedItem(
+            kind="review",
+            review=to_review_response(entry.review),
+            game_rating=_rating(entry.rating),
+        )
         if entry.review is not None
         else FeedItem(
             kind="invite",
@@ -32,6 +41,7 @@ async def get_feed(
                 cover_image_url=entry.game.cover_image_url,
                 review_count=entry.review_count,
             ),
+            game_rating=_rating(entry.rating),
         )
         for entry in result.entries
         if entry.review is not None or entry.game is not None

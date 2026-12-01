@@ -1,8 +1,19 @@
 import uuid
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 from app.domain.models.review import Review
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
+
+
+@dataclass
+class GameRatingSummary:
+    """Médias de nota (escala 1–10) de um jogo, separadas como na página do jogo."""
+
+    user_average: float | None = None
+    user_count: int = 0
+    expert_average: float | None = None
+    expert_count: int = 0
 
 
 class AbstractReviewRepository(ABC):
@@ -32,6 +43,12 @@ class AbstractReviewRepository(ABC):
     @abstractmethod
     async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:
         """Comentários com autor e jogo carregados (a ordem não é garantida)."""
+
+    @abstractmethod
+    async def rating_summaries(
+        self, game_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, GameRatingSummary]:
+        """Nota dos usuários e dos especialistas de cada jogo pedido."""
 
     @abstractmethod
     async def create(self, user_id: uuid.UUID, data: ReviewCreate) -> Review: ...

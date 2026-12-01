@@ -2,19 +2,21 @@ import React, { useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { api } from "../../services/api";
-import { ApiFeedInviteGame, starsToApiRating } from "../../types";
+import { ApiFeedGameRating, ApiFeedInviteGame, starsToApiRating } from "../../types";
 import StarRating from "../StarRating";
 import FeedGameHeader from "./FeedGameHeader";
+import FeedBackdrop from "./FeedBackdrop";
 
 // Convite do Feed: pede a nota de um jogo que a pessoa ainda não avaliou.
 // Tocar numa estrela já salva a nota (POST /reviews, sem texto); depois dá para escrever o comentário.
 type Props = {
   game: ApiFeedInviteGame;
+  gameRating?: ApiFeedGameRating | null;
   height: number;
   onOpenGame: () => void;
 };
 
-export default function FeedInviteCard({ game, height, onOpenGame }: Props) {
+export default function FeedInviteCard({ game, gameRating, height, onOpenGame }: Props) {
   const { colors } = useAppTheme();
   const [stars, setStars] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -43,10 +45,12 @@ export default function FeedInviteCard({ game, height, onOpenGame }: Props) {
 
   return (
     <View style={[styles.page, { height }]}>
+      <FeedBackdrop coverUrl={game.cover_image_url} />
       <FeedGameHeader
         title={game.title}
         coverUrl={game.cover_image_url}
-        coverHeight={Math.min(240, height * 0.34)}
+        coverHeight={Math.min(240, height * 0.32)}
+        rating={game.review_count > 0 ? gameRating : null}
         onPress={onOpenGame}
       />
 

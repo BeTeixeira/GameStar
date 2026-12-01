@@ -5,10 +5,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.interfaces.review_repository import AbstractReviewRepository
+from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
 from app.domain.models.game import Game
 from app.domain.models.review import Review
-from app.domain.models.user import User
+from app.domain.models.user import AccountType, User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import ConflictError
 
@@ -97,6 +97,27 @@ class ReviewRepository(AbstractReviewRepository):
             select(Review).options(_WITH_USER, _WITH_GAME).where(Review.id.in_(review_ids))
         )
         return list(result.scalars().all())
+
+    async def rating_summaries(
+        self, game_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, GameRatingSummary]:
+        if not game_ids:
+            return {}
+        is_expert = User.account_type == AccountType.especialista
+        result = await self._session.execute(
+            select(Review.game_id, is_expert, func.avg(Review.rating), func.count(Review.id))
+            .join(User, Review.user_id == User.id)
+            .where(Review.game_id.in_(set(game_ids)))
+            .group_by(Review.game_id, is_expert)
+        )
+        summaries: dict[uuid.UUID, GameRatingSummary] = {}
+        for game_id, expert, average, count in result.all():
+            summary = summaries.setdefault(game_id, GameRatingSummary())
+            if expert:
+                summary.expert_average, summary.expert_count = round(float(average), 2), count
+            else:
+                summary.user_average, summary.user_count = round(float(average), 2), count
+        return summaries
 
     async def create(self, user_id: uuid.UUID, data: ReviewCreate) -> Review:
         review = Review(

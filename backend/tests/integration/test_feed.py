@@ -145,3 +145,33 @@ async def test_invalid_seed_is_422(client: AsyncClient) -> None:
     _, headers = await register_and_login(client, "semente_ruim")
     resp = await client.get(f"{API}/feed", params={"seed": -1}, headers=headers)
     assert resp.status_code == 422
+
+
+async def test_items_carry_the_game_rating_like_the_game_page(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    from tests.integration.helpers import make_expert
+
+    _, (game_id,) = await _setup(client, db_session)
+    await _comment(client, game_id, "Bom", rating=8)
+    await _comment(client, game_id, None, rating=6)
+    expert_id, expert_headers = await register_and_login(client, "critica_feed")
+    await make_expert(db_session, expert_id)
+    resp = await client.post(
+        f"{API}/reviews",
+        json={"game_id": game_id, "rating": 10, "body": "Obra-prima"},
+        headers=expert_headers,
+    )
+    assert resp.status_code == 201, resp.text
+    _, headers = await register_and_login(client, "ve_nota")
+
+    page = await _feed(client, headers, seed=1)
+    ratings = {item["review"]["id"]: item["game_rating"] for item in page["items"]}
+    assert ratings and all(r == ratings[next(iter(ratings))] for r in ratings.values())
+    rating = next(iter(ratings.values()))
+    assert rating == {
+        "user_average": 7.0,
+        "user_count": 2,
+        "expert_average": 10.0,
+        "expert_count": 1,
+    }

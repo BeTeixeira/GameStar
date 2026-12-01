@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 
 from app.domain.interfaces.game_repository import AbstractGameRepository
-from app.domain.interfaces.review_repository import AbstractReviewRepository
+from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
 from app.domain.models.game import Game
 from app.domain.models.review import Review
 
@@ -17,6 +17,7 @@ class FeedEntry:
     review: Review | None = None
     game: Game | None = None
     review_count: int = 0
+    rating: GameRatingSummary | None = None
 
 
 @dataclass
@@ -50,7 +51,20 @@ class FeedService:
         entries = [FeedEntry(review=review) for review in reviews]
         if invites and entries:
             entries = await self._with_invites(entries, viewer_id, seed, page, has_more)
+        await self._attach_ratings(entries)
         return FeedResult(entries=entries, has_more=has_more)
+
+    async def _attach_ratings(self, entries: list[FeedEntry]) -> None:
+        """Nota do jogo de cada tela (a mesma da página do jogo)."""
+        game_ids = [
+            entry.review.game_id if entry.review is not None else entry.game.id
+            for entry in entries
+            if entry.review is not None or entry.game is not None
+        ]
+        summaries = await self._reviews.rating_summaries(game_ids)
+        for entry in entries:
+            game_id = entry.review.game_id if entry.review is not None else entry.game.id
+            entry.rating = summaries.get(game_id, GameRatingSummary())
 
     async def _with_invites(
         self,

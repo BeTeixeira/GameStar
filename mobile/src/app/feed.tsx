@@ -12,7 +12,7 @@ import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import { loadFeedInvites, saveFeedInvites } from "../services/preferences";
-import { ApiFeedInviteGame, ApiFeedPage, ApiReview, ReportReason } from "../types";
+import { ApiFeedGameRating, ApiFeedInviteGame, ApiFeedPage, ApiReview, ReportReason } from "../types";
 import { actionErrorMessage } from "../utils/errors";
 
 // ============================================================
@@ -24,8 +24,8 @@ import { actionErrorMessage } from "../utils/errors";
 // ============================================================
 
 type Entry =
-  | { key: string; kind: "review"; review: ApiReview }
-  | { key: string; kind: "invite"; game: ApiFeedInviteGame }
+  | { key: string; kind: "review"; review: ApiReview; rating: ApiFeedGameRating | null }
+  | { key: string; kind: "invite"; game: ApiFeedInviteGame; rating: ApiFeedGameRating | null }
   | { key: string; kind: "end" };
 
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
@@ -69,8 +69,13 @@ export default function Feed() {
       const page = c.page;
       const fresh: Entry[] = data.items.map((item, i) =>
         item.kind === "review"
-          ? { key: `${round}-${page}-r-${item.review.id}`, kind: "review", review: item.review }
-          : { key: `${round}-${page}-i-${i}-${item.game.id}`, kind: "invite", game: item.game }
+          ? { key: `${round}-${page}-r-${item.review.id}`, kind: "review", review: item.review, rating: item.game_rating ?? null }
+          : {
+              key: `${round}-${page}-i-${i}-${item.game.id}`,
+              kind: "invite",
+              game: item.game,
+              rating: item.game_rating ?? null,
+            }
       );
       const hasReviews = data.items.some((item) => item.kind === "review");
       if (!hasReviews && page === 0) {
@@ -137,11 +142,19 @@ export default function Feed() {
   const renderItem = ({ item }: { item: Entry }) => {
     if (item.kind === "end") return <FeedEndCard height={height} />;
     if (item.kind === "invite")
-      return <FeedInviteCard game={item.game} height={height} onOpenGame={() => router.push(`/jogo/${item.game.id}`)} />;
+      return (
+        <FeedInviteCard
+          game={item.game}
+          gameRating={item.rating}
+          height={height}
+          onOpenGame={() => router.push(`/jogo/${item.game.id}`)}
+        />
+      );
     const review = item.review;
     return (
       <FeedReviewCard
         review={review}
+        gameRating={item.rating}
         height={height}
         reported={reportedIds.includes(review.id)}
         onOpenGame={() => router.push(`/jogo/${review.game_id}`)}

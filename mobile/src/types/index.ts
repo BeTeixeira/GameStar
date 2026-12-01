@@ -207,9 +207,17 @@ export type ApiFeedInviteGame = {
   review_count: number;
 };
 
+// Nota do jogo na escala 1–10 da API (usuários e especialistas separados, como na página do jogo)
+export type ApiFeedGameRating = {
+  user_average: number | null;
+  user_count: number;
+  expert_average: number | null;
+  expert_count: number;
+};
+
 export type ApiFeedItem =
-  | { kind: "review"; review: ApiReview; game?: null }
-  | { kind: "invite"; game: ApiFeedInviteGame; review?: null };
+  | { kind: "review"; review: ApiReview; game?: null; game_rating?: ApiFeedGameRating | null }
+  | { kind: "invite"; game: ApiFeedInviteGame; review?: null; game_rating?: ApiFeedGameRating | null };
 
 export type ApiFeedPage = { items: ApiFeedItem[]; has_more: boolean };
 

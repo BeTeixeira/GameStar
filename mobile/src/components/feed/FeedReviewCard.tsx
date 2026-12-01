@@ -2,10 +2,11 @@ import React, { useState } from "react";
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../theme/ThemeContext";
-import { ApiReview, EXPERT_AREA_LABELS, mapApiReview } from "../../types";
+import { ApiFeedGameRating, ApiReview, EXPERT_AREA_LABELS, mapApiReview } from "../../types";
 import Avatar from "../Avatar";
 import StarRating from "../StarRating";
 import FeedGameHeader from "./FeedGameHeader";
+import FeedBackdrop from "./FeedBackdrop";
 
 // Uma tela do Feed: jogo em cima, comentário em destaque embaixo.
 // Texto longo fica cortado; "ver mais" abre o comentário inteiro numa janela.
@@ -15,6 +16,7 @@ const LONG_BODY_CHARS = 280;
 
 type Props = {
   review: ApiReview;
+  gameRating?: ApiFeedGameRating | null;
   height: number;
   reported: boolean;
   onOpenGame: () => void;
@@ -22,7 +24,7 @@ type Props = {
   onReport: () => void;
 };
 
-export default function FeedReviewCard({ review, height, reported, onOpenGame, onOpenProfile, onReport }: Props) {
+export default function FeedReviewCard({ review, gameRating, height, reported, onOpenGame, onOpenProfile, onReport }: Props) {
   const { colors } = useAppTheme();
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
@@ -30,10 +32,12 @@ export default function FeedReviewCard({ review, height, reported, onOpenGame, o
 
   return (
     <View style={[styles.page, { height }]}>
+      <FeedBackdrop coverUrl={r.gameCover} />
       <FeedGameHeader
         title={r.gameTitle ?? "Jogo"}
         coverUrl={r.gameCover}
-        coverHeight={Math.min(240, height * 0.34)}
+        coverHeight={Math.min(240, height * 0.32)}
+        rating={gameRating}
         onPress={onOpenGame}
       />
 
