@@ -2,8 +2,15 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.dependencies import AdminUser, GameServiceDep, SteamImportServiceDep
+from app.api.dependencies import (
+    AdminUser,
+    CurrentUserFull,
+    GameFriendsServiceDep,
+    GameServiceDep,
+    SteamImportServiceDep,
+)
 from app.domain.schemas.game import GameCreate, GameResponse, GameUpdate
+from app.domain.schemas.game_friends import GameFriend, GameFriendsSummary
 from app.domain.schemas.steam_import import GameDraft, SteamImportRequest
 from app.infrastructure.exceptions import NotFoundError
 
@@ -22,6 +29,21 @@ async def list_games(
     else:
         games = await service.list_games(skip=skip, limit=limit)
     return [GameResponse.model_validate(g) for g in games]
+
+
+@router.get("/{game_id}/friends", response_model=GameFriendsSummary)
+async def game_friends(
+    game_id: uuid.UUID, service: GameFriendsServiceDep, current_user: CurrentUserFull
+) -> GameFriendsSummary:
+    """Amigos do usuário logado que comentaram ou têm este jogo na lista (aba Amigos)."""
+    result = await service.summary(current_user.id, game_id)
+    return GameFriendsSummary(
+        friends_total=result.friends_total,
+        friend_count=result.friend_count,
+        friend_average=result.friend_average,
+        playing_now=result.playing_now,
+        friends=[GameFriend.model_validate(f) for f in result.friends],
+    )
 
 
 @router.get("/{game_id}", response_model=GameResponse)

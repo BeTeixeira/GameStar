@@ -1,13 +1,19 @@
 import uuid
 
-from sqlalchemy import func, or_, select, true, update as sql_update
+from sqlalchemy import delete as sql_delete, func, or_, select, true, update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
+from app.domain.interfaces.review_repository import (
+    AbstractReviewRepository,
+    GameRatingSummary,
+    ReviewLikes,
+    ReviewSort,
+)
 from app.domain.models.game import Game
 from app.domain.models.review import Review
+from app.domain.models.review_like import ReviewLike
 from app.domain.models.user import AccountType, User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import ConflictError
@@ -27,17 +33,85 @@ class ReviewRepository(AbstractReviewRepository):
         return result.scalar_one_or_none()
 
     async def list_by_game(
-        self, game_id: uuid.UUID, *, skip: int = 0, limit: int = 20
+        self,
+        game_id: uuid.UUID,
+        *,
+        skip: int = 0,
+        limit: int = 20,
+        sort: ReviewSort = "recent",
+        author_ids: list[uuid.UUID] | None = None,
     ) -> list[Review]:
-        result = await self._session.execute(
-            select(Review)
-            .options(_WITH_USER, _WITH_GAME)
-            .where(Review.game_id == game_id)
-            .order_by(Review.created_at.desc())
-            .offset(skip)
-            .limit(limit)
-        )
+        statement = select(Review).options(_WITH_USER, _WITH_GAME).where(Review.game_id == game_id)
+        if author_ids is not None:
+            statement = statement.where(Review.user_id.in_(author_ids))
+        if sort == "useful":
+            likes = (
+                select(ReviewLike.review_id, func.count(ReviewLike.id).label("total"))
+                .group_by(ReviewLike.review_id)
+                .subquery()
+            )
+            statement = statement.outerjoin(likes, likes.c.review_id == Review.id).order_by(
+                func.coalesce(likes.c.total, 0).desc(), Review.created_at.desc()
+            )
+        else:
+            statement = statement.order_by(Review.created_at.desc())
+        result = await self._session.execute(statement.offset(skip).limit(limit))
         return list(result.scalars().all())
+
+    async def like_stats(
+        self, review_ids: list[uuid.UUID], viewer_id: uuid.UUID | None
+    ) -> ReviewLikes:
+        if not review_ids:
+            return ReviewLikes()
+        counts = await self._session.execute(
+            select(ReviewLike.review_id, func.count(ReviewLike.id))
+            .where(ReviewLike.review_id.in_(review_ids))
+            .group_by(ReviewLike.review_id)
+        )
+        stats = ReviewLikes(counts={review_id: total for review_id, total in counts.all()})
+        if viewer_id is not None:
+            mine = await self._session.execute(
+                select(ReviewLike.review_id).where(
+                    ReviewLike.review_id.in_(review_ids), ReviewLike.user_id == viewer_id
+                )
+            )
+            stats.liked = set(mine.scalars().all())
+        return stats
+
+    async def add_like(self, review_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        existing = await self._session.execute(
+            select(ReviewLike.id).where(
+                ReviewLike.review_id == review_id, ReviewLike.user_id == user_id
+            )
+        )
+        if existing.scalar_one_or_none() is not None:
+            return
+        try:
+            async with self._session.begin_nested():
+                self._session.add(ReviewLike(review_id=review_id, user_id=user_id))
+        except IntegrityError:
+            # dois toques ao mesmo tempo: a outra requisição já gravou a curtida
+            return
+
+    async def remove_like(self, review_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        await self._session.execute(
+            sql_delete(ReviewLike).where(
+                ReviewLike.review_id == review_id, ReviewLike.user_id == user_id
+            )
+        )
+        await self._session.flush()
+
+    async def ratings_by_users(
+        self, game_id: uuid.UUID, user_ids: list[uuid.UUID]
+    ) -> list[tuple[uuid.UUID, int]]:
+        if not user_ids:
+            return []
+        result = await self._session.execute(
+            select(Review.user_id, Review.rating).where(
+                Review.game_id == game_id, Review.user_id.in_(user_ids)
+            )
+        )
+        return [(user_id, rating) for user_id, rating in result.all()]
 
     async def list_by_user(
         self, user_id: uuid.UUID, *, skip: int = 0, limit: int = 20
@@ -129,6 +203,7 @@ class ReviewRepository(AbstractReviewRepository):
             pros=data.pros,
             cons=data.cons,
             pinned=data.pinned,
+            is_spoiler=data.is_spoiler,
         )
         self._session.add(review)
         try:
@@ -143,7 +218,7 @@ class ReviewRepository(AbstractReviewRepository):
 
     async def update(self, review: Review, data: ReviewUpdate) -> Review:
         for field, value in data.model_dump(exclude_unset=True).items():
-            if field == "pinned" and value is None:
+            if field in ("pinned", "is_spoiler") and value is None:
                 continue
             setattr(review, field, value)
         await self._session.flush()

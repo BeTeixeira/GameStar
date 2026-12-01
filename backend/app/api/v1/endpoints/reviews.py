@@ -1,8 +1,15 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.dependencies import CurrentUserFull, ModerationServiceDep, ReviewServiceDep
+from app.api.dependencies import (
+    CurrentUserFull,
+    ModerationServiceDep,
+    OptionalUser,
+    ReviewServiceDep,
+)
+from app.domain.interfaces.review_repository import ReviewLikes
 from app.domain.models.review import Review
 from app.domain.schemas.moderation import ReportCreate
 from app.domain.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
@@ -11,8 +18,11 @@ from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFo
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
-def to_review_response(review: Review) -> ReviewResponse:
+def to_review_response(review: Review, likes: ReviewLikes | None = None) -> ReviewResponse:
     resp = ReviewResponse.model_validate(review)
+    if likes is not None:
+        resp.like_count = likes.counts.get(review.id, 0)
+        resp.liked_by_me = review.id in likes.liked
     if review.user is not None:
         resp.username = review.user.username
         resp.display_name = review.user.display_name
@@ -25,15 +35,37 @@ def to_review_response(review: Review) -> ReviewResponse:
     return resp
 
 
+async def _with_likes(
+    service: ReviewServiceDep, reviews: list[Review], viewer: OptionalUser
+) -> list[ReviewResponse]:
+    likes = await service.like_stats(reviews, viewer.id if viewer else None)
+    return [to_review_response(r, likes) for r in reviews]
+
+
 @router.get("/game/{game_id}", response_model=list[ReviewResponse])
 async def list_reviews_by_game(
     game_id: uuid.UUID,
     service: ReviewServiceDep,
+    viewer: OptionalUser,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    sort: Literal["recent", "useful"] = Query("recent"),
+    friends_only: bool = Query(False, description="Só comentários dos amigos (precisa de login)"),
 ) -> list[ReviewResponse]:
-    reviews = await service.list_by_game(game_id, skip=skip, limit=limit)
-    return [to_review_response(r) for r in reviews]
+    if friends_only and viewer is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Login required to filter by friends.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    reviews = await service.list_by_game(
+        game_id,
+        skip=skip,
+        limit=limit,
+        sort=sort,
+        friends_of=viewer.id if friends_only and viewer else None,
+    )
+    return await _with_likes(service, reviews, viewer)
 
 
 @router.get("/user/{user_id}", response_model=list[ReviewResponse])
@@ -56,12 +88,15 @@ async def my_reports_by_game(
 
 
 @router.get("/{review_id}", response_model=ReviewResponse)
-async def get_review(review_id: uuid.UUID, service: ReviewServiceDep) -> ReviewResponse:
+async def get_review(
+    review_id: uuid.UUID, service: ReviewServiceDep, viewer: OptionalUser
+) -> ReviewResponse:
     try:
         review = await service.get_review(review_id)
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
-    return to_review_response(review)
+    [response] = await _with_likes(service, [review], viewer)
+    return response
 
 
 @router.post("", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -94,7 +129,23 @@ async def update_review(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     except ForbiddenError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
-    return to_review_response(review)
+    [response] = await _with_likes(service, [review], current_user)
+    return response
+
+
+@router.post("/{review_id}/like", status_code=status.HTTP_204_NO_CONTENT)
+async def like_review(
+    review_id: uuid.UUID, service: ReviewServiceDep, current_user: CurrentUserFull
+) -> None:
+    """Marca o comentário como útil (curtir de novo não conta duas vezes)."""
+    await service.like(review_id, current_user)
+
+
+@router.delete("/{review_id}/like", status_code=status.HTTP_204_NO_CONTENT)
+async def unlike_review(
+    review_id: uuid.UUID, service: ReviewServiceDep, current_user: CurrentUserFull
+) -> None:
+    await service.unlike(review_id, current_user)
 
 
 @router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)

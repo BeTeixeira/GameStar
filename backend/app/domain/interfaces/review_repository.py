@@ -1,6 +1,7 @@
 import uuid
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 
 from app.domain.models.review import Review
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
@@ -16,14 +17,51 @@ class GameRatingSummary:
     expert_count: int = 0
 
 
+ReviewSort = Literal["recent", "useful"]
+
+
+@dataclass
+class ReviewLikes:
+    """Curtidas de uma lista de comentários: total por comentário e quais o leitor curtiu."""
+
+    counts: dict[uuid.UUID, int] = field(default_factory=dict)
+    liked: set[uuid.UUID] = field(default_factory=set)
+
+
 class AbstractReviewRepository(ABC):
     @abstractmethod
     async def get_by_id(self, review_id: uuid.UUID) -> Review | None: ...
 
     @abstractmethod
     async def list_by_game(
-        self, game_id: uuid.UUID, *, skip: int = 0, limit: int = 20
-    ) -> list[Review]: ...
+        self,
+        game_id: uuid.UUID,
+        *,
+        skip: int = 0,
+        limit: int = 20,
+        sort: ReviewSort = "recent",
+        author_ids: list[uuid.UUID] | None = None,
+    ) -> list[Review]:
+        """recent = mais novos primeiro; useful = mais curtidos (empate: mais novos).
+        author_ids limita aos comentários dessas pessoas (aba Amigos)."""
+
+    @abstractmethod
+    async def like_stats(
+        self, review_ids: list[uuid.UUID], viewer_id: uuid.UUID | None
+    ) -> ReviewLikes: ...
+
+    @abstractmethod
+    async def add_like(self, review_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Curtir de novo não duplica."""
+
+    @abstractmethod
+    async def remove_like(self, review_id: uuid.UUID, user_id: uuid.UUID) -> None: ...
+
+    @abstractmethod
+    async def ratings_by_users(
+        self, game_id: uuid.UUID, user_ids: list[uuid.UUID]
+    ) -> list[tuple[uuid.UUID, int]]:
+        """(autor, nota) das avaliações dessas pessoas neste jogo."""
 
     @abstractmethod
     async def list_by_user(

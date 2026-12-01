@@ -5,6 +5,7 @@ from app.domain.models.game import Game
 from app.domain.models.library_entry import LibraryEntry, LibraryStatus
 from app.domain.models.notification import Notification, NotificationType, PushToken
 from app.domain.models.review import Review
+from app.domain.models.review_like import ReviewLike
 from app.domain.models.review_report import ReportReason, ReportStatus, ReviewReport
 from app.domain.models.user import AccountType, ExpertArea, User
 from app.domain.models.user_badge import UserBadge
@@ -18,6 +19,7 @@ __all__ = [
     "Follow",
     "Game",
     "Review",
+    "ReviewLike",
     "ReviewReport",
     "ReportReason",
     "ReportStatus",
