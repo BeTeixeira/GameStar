@@ -2,7 +2,7 @@
 e o resumo de amigos que jogaram (GET /games/{id}/friends)."""
 
 import uuid
-from datetime import datetime, timedelta, timezone, UTC
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
