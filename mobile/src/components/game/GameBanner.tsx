@@ -4,21 +4,20 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../theme/ThemeContext";
 
-// Faixa do topo da página do jogo: capa em faixa, escurecida em degradê para o título
-// ficar legível, botão voltar em círculo e o nome do jogo no canto de baixo.
+// Topo da página do jogo: a capa desfocada de fundo e, no centro, a capa pequena
+// e o nome do jogo. Botão voltar em círculo no canto.
 type Props = { title: string; coverUrl: string | null; onBack: () => void };
 
-const HEIGHT = 96;
+const COVER_HEIGHT = 96;
 
 export default function GameBanner({ title, coverUrl, onBack }: Props) {
   const { colors } = useAppTheme();
   return (
     <View style={[styles.banner, { backgroundColor: colors.card }]}>
-      {coverUrl && <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" />}
-      {/* degradê: três faixas que escurecem de cima para baixo */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,7,24,0.25)" }]} />
-      <View style={[styles.fade, { height: HEIGHT * 0.66, backgroundColor: "rgba(11,7,24,0.35)" }]} />
-      <View style={[styles.fade, { height: HEIGHT * 0.38, backgroundColor: "rgba(11,7,24,0.45)" }]} />
+      {coverUrl && (
+        <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={24} />
+      )}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,7,24,0.55)" }]} />
 
       <TouchableOpacity
         onPress={onBack}
@@ -29,7 +28,15 @@ export default function GameBanner({ title, coverUrl, onBack }: Props) {
       >
         <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
       </TouchableOpacity>
-      <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+
+      <View style={[styles.cover, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {coverUrl ? (
+          <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        ) : (
+          <Ionicons name="image-outline" size={26} color={colors.textSecondary} />
+        )}
+      </View>
+      <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
         {title}
       </Text>
     </View>
@@ -37,8 +44,7 @@ export default function GameBanner({ title, coverUrl, onBack }: Props) {
 }
 
 const styles = StyleSheet.create({
-  banner: { height: HEIGHT, overflow: "hidden", justifyContent: "flex-end" },
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  banner: { overflow: "hidden", alignItems: "center", paddingTop: 14, paddingBottom: 12, gap: 8 },
   back: {
     position: "absolute",
     top: 8,
@@ -49,13 +55,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.45)",
+    zIndex: 1,
+  },
+  cover: {
+    height: COVER_HEIGHT,
+    width: (COVER_HEIGHT * 2) / 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "800",
-    paddingHorizontal: 16,
-    paddingBottom: 8,
+    textAlign: "center",
+    paddingHorizontal: 56,
     textShadowColor: "rgba(0,0,0,0.8)",
     textShadowRadius: 6,
   },
