@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import decode_access_token
 from app.domain.models.user import User, UserRole
 from app.infrastructure.database import get_db_session
+from app.domain.interfaces.steam_store import AbstractSteamStore
 from app.infrastructure.push import PushSender
+from app.infrastructure.steam_store import SteamStore
 from app.infrastructure.repositories import (
     AdminStatsRepository,
     BadgeRepository,
@@ -33,6 +35,7 @@ from app.services import (
     ModerationService,
     NotificationService,
     ReviewService,
+    SteamImportService,
     UserService,
 )
 
@@ -47,6 +50,16 @@ def get_user_service(session: DbSession) -> UserService:
 
 def get_game_service(session: DbSession) -> GameService:
     return GameService(GameRepository(session))
+
+
+def get_steam_store() -> AbstractSteamStore:
+    return SteamStore()
+
+
+def get_steam_import_service(
+    session: DbSession, store: Annotated[AbstractSteamStore, Depends(get_steam_store)]
+) -> SteamImportService:
+    return SteamImportService(store, GameRepository(session))
 
 
 def get_library_service(session: DbSession) -> LibraryService:
@@ -113,6 +126,7 @@ ExpertRequestServiceDep = Annotated[ExpertRequestService, Depends(get_expert_req
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
+SteamImportServiceDep = Annotated[SteamImportService, Depends(get_steam_import_service)]
 LibraryServiceDep = Annotated[LibraryService, Depends(get_library_service)]
 BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]
 FriendshipServiceDep = Annotated[FriendshipService, Depends(get_friendship_service)]

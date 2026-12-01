@@ -2,8 +2,9 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.dependencies import AdminUser, GameServiceDep
+from app.api.dependencies import AdminUser, GameServiceDep, SteamImportServiceDep
 from app.domain.schemas.game import GameCreate, GameResponse, GameUpdate
+from app.domain.schemas.steam_import import GameDraft, SteamImportRequest
 from app.infrastructure.exceptions import NotFoundError
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -40,6 +41,16 @@ async def create_game(
 ) -> GameResponse:
     game = await service.create_game(data)
     return GameResponse.model_validate(game)
+
+
+@router.post("/steam-import", response_model=GameDraft)
+async def import_from_steam(
+    data: SteamImportRequest,
+    service: SteamImportServiceDep,
+    _admin: AdminUser,
+) -> GameDraft:
+    """Busca o jogo na Steam e devolve o formulário preenchido. Não salva nada."""
+    return await service.import_draft(data.url)
 
 
 @router.patch("/{game_id}", response_model=GameResponse)

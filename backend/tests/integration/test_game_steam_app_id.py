@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.helpers import API, make_admin, register_and_login
 
 
-async def test_steam_app_id_is_saved_and_unique(client: AsyncClient, db_session: AsyncSession) -> None:
+async def test_steam_app_id_is_saved_and_unique(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
     admin_id, headers = await register_and_login(client, "admin_steam_id")
     await make_admin(db_session, admin_id)
 
