@@ -18,5 +18,5 @@ export default function FeedBackdrop({ coverUrl }: Props) {
 
 const styles = StyleSheet.create({
   // escurece o bastante para o texto do comentário continuar legível
-  dim: { backgroundColor: "rgba(11,7,24,0.72)" },
+  dim: { backgroundColor: "rgba(11,7,24,0.58)" },
 });
