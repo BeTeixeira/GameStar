@@ -15,9 +15,9 @@ export default function GameBanner({ title, coverUrl, onBack }: Props) {
   return (
     <View style={[styles.banner, { backgroundColor: colors.card }]}>
       {coverUrl && (
-        <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={24} />
+        <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={6} />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,7,24,0.55)" }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,7,24,0.4)" }]} />
 
       <TouchableOpacity
         onPress={onBack}
