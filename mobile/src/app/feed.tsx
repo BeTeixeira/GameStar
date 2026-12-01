@@ -8,6 +8,7 @@ import ReportModal from "../components/ReportModal";
 import FeedReviewCard from "../components/feed/FeedReviewCard";
 import FeedInviteCard from "../components/feed/FeedInviteCard";
 import FeedEndCard from "../components/feed/FeedEndCard";
+import FeedCommentSheet from "../components/feed/FeedCommentSheet";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
@@ -33,7 +34,8 @@ const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
 export default function Feed() {
   const { colors } = useAppTheme();
   const router = useRouter();
-  const { refreshMe } = useAuth();
+  const { user, refreshMe } = useAuth();
+  const canComment = user?.isMuted !== true;
 
   const [height, setHeight] = useState(0);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -45,6 +47,7 @@ export default function Feed() {
   const [reportTarget, setReportTarget] = useState<ApiReview | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [commentTarget, setCommentTarget] = useState<{ gameId: string; gameTitle: string } | null>(null);
 
   // Posição da sessão: semente da rodada, página e número da rodada (para chaves únicas)
   const cursor = useRef({ seed: newSeed(), page: 0, round: 0, busy: false, generation: 0 });
@@ -157,6 +160,8 @@ export default function Feed() {
         gameRating={item.rating}
         height={height}
         reported={reportedIds.includes(review.id)}
+        canComment={canComment}
+        onComment={() => setCommentTarget({ gameId: review.game_id, gameTitle: review.game_title ?? "Jogo" })}
         onOpenGame={() => router.push(`/jogo/${review.game_id}`)}
         onOpenProfile={() => router.push(`/perfil-publico/${review.user_id}`)}
         onReport={() => {
@@ -234,6 +239,14 @@ export default function Feed() {
         )}
       </View>
 
+      {commentTarget && (
+        <FeedCommentSheet
+          visible
+          gameId={commentTarget.gameId}
+          gameTitle={commentTarget.gameTitle}
+          onClose={() => setCommentTarget(null)}
+        />
+      )}
       <ReportModal
         visible={!!reportTarget}
         submitting={reporting}

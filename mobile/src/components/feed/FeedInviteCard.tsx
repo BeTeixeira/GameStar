@@ -6,9 +6,11 @@ import { ApiFeedGameRating, ApiFeedInviteGame, starsToApiRating } from "../../ty
 import StarRating from "../StarRating";
 import FeedGameHeader from "./FeedGameHeader";
 import FeedBackdrop from "./FeedBackdrop";
+import FeedCommentSheet from "./FeedCommentSheet";
 
 // Convite do Feed: pede a nota de um jogo que a pessoa ainda não avaliou.
-// Tocar numa estrela já salva a nota (POST /reviews, sem texto); depois dá para escrever o comentário.
+// Tocar numa estrela já salva a nota (POST /reviews, sem texto); "Escrever comentário" abre a
+// janela de comentário ali mesmo, sem sair do Feed.
 type Props = {
   game: ApiFeedInviteGame;
   gameRating?: ApiFeedGameRating | null;
@@ -22,6 +24,7 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [commenting, setCommenting] = useState(false);
 
   const rate = async (value: number) => {
     if (saving || saved) return;
@@ -68,12 +71,21 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
         </View>
 
         {saved && (
-          <TouchableOpacity onPress={onOpenGame} style={[styles.button, { backgroundColor: colors.accent }]}>
+          <TouchableOpacity onPress={() => setCommenting(true)} style={[styles.button, { backgroundColor: colors.accent }]}>
             <Text style={styles.buttonText}>Escrever comentário</Text>
           </TouchableOpacity>
         )}
         {!!error && <Text style={{ color: colors.danger, fontSize: 12, textAlign: "center" }}>{error}</Text>}
       </View>
+
+      <FeedCommentSheet
+        visible={commenting}
+        gameId={game.id}
+        gameTitle={game.title}
+        initialStars={stars}
+        onClose={() => setCommenting(false)}
+        onSaved={setStars}
+      />
     </View>
   );
 }

@@ -19,12 +19,24 @@ type Props = {
   gameRating?: ApiFeedGameRating | null;
   height: number;
   reported: boolean;
+  canComment: boolean;
+  onComment: () => void;
   onOpenGame: () => void;
   onOpenProfile: () => void;
   onReport: () => void;
 };
 
-export default function FeedReviewCard({ review, gameRating, height, reported, onOpenGame, onOpenProfile, onReport }: Props) {
+export default function FeedReviewCard({
+  review,
+  gameRating,
+  height,
+  reported,
+  canComment,
+  onComment,
+  onOpenGame,
+  onOpenProfile,
+  onReport,
+}: Props) {
   const { colors } = useAppTheme();
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
@@ -83,14 +95,30 @@ export default function FeedReviewCard({ review, gameRating, height, reported, o
           ) : (
             <View />
           )}
-          {reported ? (
-            // TEXTO EDITÁVEL
-            <Text style={{ color: colors.textSecondary, fontSize: 11 }}>Denúncia enviada</Text>
-          ) : (
-            <TouchableOpacity onPress={onReport} hitSlop={10} accessibilityLabel="Denunciar comentário">
-              <Ionicons name="flag-outline" size={16} color={colors.textSecondary} />
-            </TouchableOpacity>
-          )}
+          <View style={styles.actions}>
+            {canComment && (
+              <TouchableOpacity
+                onPress={onComment}
+                style={[styles.commentButton, { borderColor: colors.accent }]}
+                hitSlop={6}
+                accessibilityLabel={`Comentar ${r.gameTitle ?? "este jogo"}`}
+              >
+                <Ionicons name="chatbubble-outline" size={14} color={colors.accent} />
+                {/* TEXTO EDITÁVEL */}
+                <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }} maxFontSizeMultiplier={1.3}>
+                  Comentar
+                </Text>
+              </TouchableOpacity>
+            )}
+            {reported ? (
+              // TEXTO EDITÁVEL
+              <Text style={{ color: colors.textSecondary, fontSize: 11 }}>Denúncia enviada</Text>
+            ) : (
+              <TouchableOpacity onPress={onReport} hitSlop={10} accessibilityLabel="Denunciar comentário">
+                <Ionicons name="flag-outline" size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </View>
 
@@ -130,6 +158,16 @@ const styles = StyleSheet.create({
   reviewTitle: { fontSize: 14, fontWeight: "700" },
   body: { fontSize: 15, lineHeight: 22 },
   footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 14 },
+  commentButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 16 },
   full: { borderWidth: 1, borderRadius: 14, padding: 16, maxHeight: "80%", gap: 10 },
   fullHeader: { flexDirection: "row", alignItems: "center", gap: 8 },

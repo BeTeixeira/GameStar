@@ -377,6 +377,9 @@ export function mapApiReview(r: ApiReview): Review {
   };
 }
 
+// Tamanho mínimo do texto de um comentário (página do jogo e Feed)
+export const MIN_COMMENT_LENGTH = 10;
+
 // estrelas (1–5) → escala do backend (1–10)
 export function starsToApiRating(stars: number): number {
   return stars * 2;

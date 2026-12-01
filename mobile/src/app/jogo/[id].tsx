@@ -16,7 +16,15 @@ import { useGames } from "../../context/GamesContext";
 import { LibraryStatus, STATUS_LABELS, useLibrary } from "../../context/LibraryContext";
 import { useFollow } from "../../context/FollowContext";
 import { api } from "../../services/api";
-import { ApiReview, EXPERT_AREA_LABELS, Review, ReportReason, mapApiReview, starsToApiRating } from "../../types";
+import {
+  ApiReview,
+  EXPERT_AREA_LABELS,
+  MIN_COMMENT_LENGTH,
+  Review,
+  ReportReason,
+  mapApiReview,
+  starsToApiRating,
+} from "../../types";
 import Screen from "../../components/Screen";
 import TopBar from "../../components/TopBar";
 import BottomTabs from "../../components/BottomTabs";
@@ -38,7 +46,6 @@ const STATUS_OPTIONS = (Object.keys(STATUS_LABELS) as LibraryStatus[]).map((valu
   label: STATUS_LABELS[value],
 }));
 
-const MIN_COMMENT_LENGTH = 10;
 
 export default function DetalheJogo() {
   const { colors } = useAppTheme();
