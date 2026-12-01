@@ -10,6 +10,13 @@ class AbstractGameRepository(ABC):
     async def get_by_id(self, game_id: uuid.UUID) -> Game | None: ...
 
     @abstractmethod
+    async def get_by_steam_app_id(self, app_id: int) -> Game | None: ...
+
+    @abstractmethod
+    async def get_by_title(self, title: str) -> Game | None:
+        """Jogo com esse título, sem diferenciar maiúsculas."""
+
+    @abstractmethod
     async def list_all(self, *, skip: int = 0, limit: int = 20) -> list[Game]: ...
 
     @abstractmethod

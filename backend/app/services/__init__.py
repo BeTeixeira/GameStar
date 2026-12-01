@@ -8,6 +8,7 @@ from app.services.library_service import LibraryService
 from app.services.notification_service import NotificationService
 from app.services.moderation_service import ModerationService
 from app.services.review_service import ReviewService
+from app.services.steam_import_service import SteamImportService
 from app.services.user_service import UserService
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "ExpertRequestService",
     "AdminService",
     "BadgeService",
+    "SteamImportService",
 ]

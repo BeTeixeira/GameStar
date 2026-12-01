@@ -168,7 +168,14 @@ export type ApiGame = {
   description: string | null;
   cover_image_url: string | null;
   screenshots?: string[];
+  steam_app_id?: number | null; // número do jogo na Steam (APIs antigas não mandam)
   created_at: string;
+};
+
+// Resposta de POST /api/v1/games/steam-import: formulário preenchido, ainda não salvo
+export type ApiGameDraft = Omit<ApiGame, "id" | "created_at" | "screenshots" | "steam_app_id"> & {
+  screenshots: string[];
+  steam_app_id: number;
 };
 
 export type ApiReview = {

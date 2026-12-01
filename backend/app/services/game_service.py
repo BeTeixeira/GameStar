@@ -4,7 +4,7 @@ import logging
 from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.models.game import Game
 from app.domain.schemas.game import GameCreate, GameUpdate
-from app.infrastructure.exceptions import NotFoundError
+from app.infrastructure.exceptions import ConflictError, NotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -26,15 +26,26 @@ class GameService:
         return await self._repo.search(query, skip=skip, limit=limit)
 
     async def create_game(self, data: GameCreate) -> Game:
+        await self._ensure_steam_id_free(data.steam_app_id)
         game = await self._repo.create(data)
         logger.info("Game created: id=%s title=%s", game.id, game.title)
         return game
 
     async def update_game(self, game_id: uuid.UUID, data: GameUpdate) -> Game:
         game = await self.get_game(game_id)
+        await self._ensure_steam_id_free(data.steam_app_id, game_id)
         updated = await self._repo.update(game, data)
         logger.info("Game updated: id=%s", game_id)
         return updated
+
+    async def _ensure_steam_id_free(
+        self, app_id: int | None, game_id: uuid.UUID | None = None
+    ) -> None:
+        if app_id is None:
+            return
+        existing = await self._repo.get_by_steam_app_id(app_id)
+        if existing and existing.id != game_id:
+            raise ConflictError(f"Steam game {app_id} is already in the catalog.")
 
     async def delete_game(self, game_id: uuid.UUID) -> None:
         game = await self.get_game(game_id)
