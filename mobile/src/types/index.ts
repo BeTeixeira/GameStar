@@ -186,6 +186,7 @@ export type ApiReview = {
   body: string | null;
   username: string | null;
   display_name: string | null;
+  avatar_url?: string | null; // foto do autor (APIs antigas não mandam)
   is_expert: boolean;
   expertise_area: ExpertArea | null;
   title: string | null;
@@ -197,6 +198,20 @@ export type ApiReview = {
   created_at: string;
   updated_at: string;
 };
+
+// Resposta de GET /api/v1/feed: comentários sorteados e, se pedidos, convites para avaliar
+export type ApiFeedInviteGame = {
+  id: string;
+  title: string;
+  cover_image_url: string | null;
+  review_count: number;
+};
+
+export type ApiFeedItem =
+  | { kind: "review"; review: ApiReview; game?: null }
+  | { kind: "invite"; game: ApiFeedInviteGame; review?: null };
+
+export type ApiFeedPage = { items: ApiFeedItem[]; has_more: boolean };
 
 // TEXTO EDITÁVEL — motivos de denúncia de comentário (value = valor da API).
 export type ReportReason = "ofensivo" | "spam" | "spoiler" | "outro";

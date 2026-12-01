@@ -1,0 +1,85 @@
+import React, { useState } from "react";
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
+import { useAppTheme } from "../../theme/ThemeContext";
+import { api } from "../../services/api";
+import { ApiFeedInviteGame, starsToApiRating } from "../../types";
+import StarRating from "../StarRating";
+import FeedGameHeader from "./FeedGameHeader";
+
+// Convite do Feed: pede a nota de um jogo que a pessoa ainda não avaliou.
+// Tocar numa estrela já salva a nota (POST /reviews, sem texto); depois dá para escrever o comentário.
+type Props = {
+  game: ApiFeedInviteGame;
+  height: number;
+  onOpenGame: () => void;
+};
+
+export default function FeedInviteCard({ game, height, onOpenGame }: Props) {
+  const { colors } = useAppTheme();
+  const [stars, setStars] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const rate = async (value: number) => {
+    if (saving || saved) return;
+    setStars(value);
+    setSaving(true);
+    setError(null);
+    try {
+      await api.post("/api/v1/reviews", { game_id: game.id, rating: starsToApiRating(value), body: null });
+      setSaved(true);
+    } catch (e: any) {
+      // 409: a pessoa já avaliou este jogo em outro lugar — trata como salvo
+      if (e?.status === 409) setSaved(true);
+      else {
+        setStars(0);
+        setError(e?.message ?? "Não foi possível salvar a nota.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={[styles.page, { height }]}>
+      <FeedGameHeader
+        title={game.title}
+        coverUrl={game.cover_image_url}
+        coverHeight={Math.min(240, height * 0.34)}
+        onPress={onOpenGame}
+      />
+
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.accent }]}>
+        {/* TEXTOS EDITÁVEIS */}
+        <Text style={[styles.lead, { color: colors.textPrimary }]}>
+          {game.review_count === 0 ? "Ninguém comentou este jogo ainda." : "Você ainda não avaliou este jogo."}
+        </Text>
+        <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "center" }}>
+          {saved ? "Nota salva! Que tal contar o que achou?" : "Qual sua nota?"}
+        </Text>
+
+        <View style={styles.stars}>
+          {saving ? <ActivityIndicator color={colors.accent} /> : <StarRating rating={stars} size={32} onRate={saved ? undefined : rate} />}
+        </View>
+
+        {saved && (
+          <TouchableOpacity onPress={onOpenGame} style={[styles.button, { backgroundColor: colors.accent }]}>
+            <Text style={styles.buttonText}>Escrever comentário</Text>
+          </TouchableOpacity>
+        )}
+        {!!error && <Text style={{ color: colors.danger, fontSize: 12, textAlign: "center" }}>{error}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // jogo e comentário juntos no meio da tela, com o comentário em destaque
+  page: { paddingHorizontal: 16, paddingVertical: 14, justifyContent: "center", gap: 20 },
+  card: { borderWidth: 1, borderRadius: 14, padding: 18, gap: 10, alignItems: "stretch" },
+  lead: { fontSize: 16, fontWeight: "700", textAlign: "center" },
+  stars: { alignItems: "center", minHeight: 40, justifyContent: "center" },
+  button: { borderRadius: 8, paddingVertical: 11, alignItems: "center" },
+  buttonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
+});

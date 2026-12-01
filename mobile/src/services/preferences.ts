@@ -23,6 +23,31 @@ export async function loadCatalogLayout(): Promise<CatalogLayout> {
   }
 }
 
+// Convites para avaliar no Feed: ligados por padrão
+const FEED_INVITES_KEY = "gamestar.feed.invites";
+
+export async function loadFeedInvites(): Promise<boolean> {
+  try {
+    const value =
+      Platform.OS === "web"
+        ? globalThis.localStorage?.getItem(FEED_INVITES_KEY)
+        : await SecureStore.getItemAsync(FEED_INVITES_KEY);
+    return value !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export async function saveFeedInvites(enabled: boolean): Promise<void> {
+  const value = enabled ? "on" : "off";
+  try {
+    if (Platform.OS === "web") globalThis.localStorage?.setItem(FEED_INVITES_KEY, value);
+    else await SecureStore.setItemAsync(FEED_INVITES_KEY, value);
+  } catch {
+    // sem armazenamento: a escolha vale só enquanto o app estiver aberto
+  }
+}
+
 export async function saveCatalogLayout(layout: CatalogLayout): Promise<void> {
   try {
     if (Platform.OS === "web") globalThis.localStorage?.setItem(CATALOG_LAYOUT_KEY, layout);

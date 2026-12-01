@@ -32,7 +32,8 @@ const is = (pathname: string, base: string) => pathname === base || pathname.sta
 // ABAS DA CONTA NORMAL
 const USER_TABS: Tab[] = [
   { label: "Catálogo", icon: "game-controller-outline", path: "/", active: (p) => p === "/" },
-  { label: "Minha lista", icon: "star-outline", path: "/biblioteca", active: (p) => is(p, "/biblioteca") },
+  { label: "Feed", icon: "albums-outline", path: "/feed", active: (p) => is(p, "/feed") },
+  { label: "Lista", icon: "star-outline", path: "/biblioteca", active: (p) => is(p, "/biblioteca") },
   { label: "Amigos", icon: "people-outline", path: "/amigos", active: (p) => is(p, "/amigos") },
   { label: "Loja", icon: "bag-handle-outline", path: "/loja", active: (p) => is(p, "/loja") },
   {
