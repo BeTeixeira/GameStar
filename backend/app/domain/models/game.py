@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, String, Text, Uuid, func
+from sqlalchemy import JSON, Date, DateTime, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
@@ -21,6 +21,8 @@ class Game(Base):
     cover_image_url: Mapped[str | None] = mapped_column(String(500))
     # URLs das fotos da galeria da página do jogo, na ordem de exibição
     screenshots: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    # Número do jogo na loja da Steam: evita cadastrar o mesmo jogo duas vezes
+    steam_app_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

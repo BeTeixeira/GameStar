@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.game_repository import AbstractGameRepository
@@ -14,6 +14,16 @@ class GameRepository(AbstractGameRepository):
 
     async def get_by_id(self, game_id: uuid.UUID) -> Game | None:
         result = await self._session.execute(select(Game).where(Game.id == game_id))
+        return result.scalar_one_or_none()
+
+    async def get_by_steam_app_id(self, app_id: int) -> Game | None:
+        result = await self._session.execute(select(Game).where(Game.steam_app_id == app_id))
+        return result.scalar_one_or_none()
+
+    async def get_by_title(self, title: str) -> Game | None:
+        result = await self._session.execute(
+            select(Game).where(func.lower(Game.title) == title.strip().lower()).limit(1)
+        )
         return result.scalar_one_or_none()
 
     async def list_all(self, *, skip: int = 0, limit: int = 20) -> list[Game]:

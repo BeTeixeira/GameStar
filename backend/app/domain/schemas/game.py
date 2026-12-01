@@ -17,6 +17,7 @@ class GameCreate(BaseModel):
     description: str | None = None
     cover_image_url: str | None = Field(None, max_length=500)
     screenshots: list[ScreenshotUrl] = Field(default_factory=list, max_length=MAX_SCREENSHOTS)
+    steam_app_id: int | None = Field(None, ge=1)
 
 
 class GameUpdate(BaseModel):
@@ -27,6 +28,7 @@ class GameUpdate(BaseModel):
     description: str | None = None
     cover_image_url: str | None = Field(None, max_length=500)
     screenshots: list[ScreenshotUrl] | None = Field(None, max_length=MAX_SCREENSHOTS)
+    steam_app_id: int | None = Field(None, ge=1)
 
     @field_validator("screenshots")
     @classmethod
@@ -46,4 +48,5 @@ class GameResponse(BaseModel):
     description: str | None
     cover_image_url: str | None
     screenshots: list[str] = []
+    steam_app_id: int | None = None
     created_at: datetime
