@@ -3,49 +3,82 @@ import {
   View,
   Text,
   FlatList,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
+  Platform,
+  Share,
   StyleSheet,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 import { useGames } from "../../context/GamesContext";
 import { LibraryStatus, STATUS_LABELS, useLibrary } from "../../context/LibraryContext";
 import { useFollow } from "../../context/FollowContext";
 import { api } from "../../services/api";
-import {
-  ApiReview,
-  EXPERT_AREA_LABELS,
-  MIN_COMMENT_LENGTH,
-  Review,
-  ReportReason,
-  mapApiReview,
-  starsToApiRating,
-} from "../../types";
+import { ApiGameFriendsSummary, ApiReview, Review, ReportReason, mapApiReview } from "../../types";
 import Screen from "../../components/Screen";
-import TopBar from "../../components/TopBar";
 import BottomTabs from "../../components/BottomTabs";
 import StarRating from "../../components/StarRating";
 import FilterPills from "../../components/FilterPills";
 import ReportModal from "../../components/ReportModal";
 import Tag from "../../components/Tag";
-import GameCover from "../../components/GameCover";
-import ScreenshotGallery from "../../components/ScreenshotGallery";
-import { confirmAction, formatDate } from "../../utils/confirm";
+import CommentSheet from "../../components/CommentSheet";
+import GameBanner from "../../components/game/GameBanner";
+import CommentTabs, { CommentTab } from "../../components/game/CommentTabs";
+import CommentCard from "../../components/game/CommentCard";
+import CommentMenu, { CommentMenuOption } from "../../components/game/CommentMenu";
+import CommentSkeleton from "../../components/game/CommentSkeleton";
+import CommentComposerBar from "../../components/game/CommentComposerBar";
+import FriendsSummaryCard from "../../components/game/FriendsSummaryCard";
+import GameDetailsSheet, { RatingStats } from "../../components/game/GameDetailsSheet";
+import { confirmAction } from "../../utils/confirm";
 import { actionErrorMessage } from "../../utils/errors";
 
-// Tela de Detalhe do jogo.
-// Rota dinâmica: o nome do arquivo "[id].tsx" vira um parâmetro.
-// Ex: router.push("/jogo/<uuid>") abre esta tela com id = "<uuid>".
+// ============================================================
+// PÁGINA DO JOGO — rota "/jogo/<id>". Os comentários vêm primeiro:
+//   faixa com capa e voltar → resumo (nota, nº de comentários, "Detalhes ›") →
+//   status na lista → abas Comentários | Amigos (fixas ao rolar) → lista.
+// Capa grande, sinopse, fotos e notas detalhadas ficam em "Detalhes ›".
+// Cada aba guarda sua lista, filtro e posição da rolagem ao alternar.
+// API: GET /reviews/game/{id}?sort=recent|useful&friends_only=&skip=&limit=20,
+//      GET /games/{id}/friends, POST/DELETE /reviews/{id}/like.
+// ============================================================
+
+const PAGE_SIZE = 20;
+// A nota e a contagem usam as 100 avaliações mais recentes (mesma regra de antes)
+const STATS_LIMIT = 100;
+
+type Sort = "recent" | "useful";
+type ListState = { items: Review[]; loading: boolean; loaded: boolean; hasMore: boolean; error: string | null };
+type Row =
+  | { kind: "tabs" }
+  | { kind: "sorts" }
+  | { kind: "friends-summary"; summary: ApiGameFriendsSummary }
+  | { kind: "review"; review: Review }
+  | { kind: "skeleton"; index: number }
+  | { kind: "empty" }
+  | { kind: "error"; message: string }
+  | { kind: "more" };
+
+const EMPTY_LIST: ListState = { items: [], loading: false, loaded: false, hasMore: true, error: null };
 
 const STATUS_OPTIONS = (Object.keys(STATUS_LABELS) as LibraryStatus[]).map((value) => ({
   value,
   label: STATUS_LABELS[value],
 }));
 
+// TEXTOS EDITÁVEIS — filtros da aba Comentários
+const SORT_OPTIONS: { value: Sort; label: string }[] = [
+  { value: "recent", label: "Recentes" },
+  { value: "useful", label: "Mais úteis" },
+];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const average = (list: Review[]) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : null);
 
 export default function DetalheJogo() {
   const { colors } = useAppTheme();
@@ -54,113 +87,197 @@ export default function DetalheJogo() {
   const { user, isExpert, canModerate, refreshMe } = useAuth();
   const isMuted = user?.isMuted === true;
   const { getGame, isLoading: gamesLoading } = useGames();
-  const { statuses, setStatus, refreshMyReviews } = useLibrary();
+  const { statuses, setStatus, myReviewFor, refreshMyReviews } = useLibrary();
   const { isFollowing, toggleFollow } = useFollow();
-
   const game = getGame(id);
 
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(true);
-  const [reviewsError, setReviewsError] = useState<string | null>(null);
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [tab, setTab] = useState<CommentTab>("all");
+  const [sort, setSort] = useState<Sort>("recent");
+  const [lists, setLists] = useState<Record<CommentTab, ListState>>({ all: EMPTY_LIST, friends: EMPTY_LIST });
+  const [statsReviews, setStatsReviews] = useState<Review[]>([]);
+  const [friendsSummary, setFriendsSummary] = useState<ApiGameFriendsSummary | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [menuTarget, setMenuTarget] = useState<Review | null>(null);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
   const [reportTarget, setReportTarget] = useState<Review | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
-  const [reportNotice, setReportNotice] = useState<string | null>(null);
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [formRating, setFormRating] = useState(0);
-  const [formText, setFormText] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const listRef = useRef<FlatList<Row>>(null);
+  const offsets = useRef<Record<CommentTab, number>>({ all: 0, friends: 0 });
+  const currentOffset = useRef(0);
+  const headerHeight = useRef(0);
+  const pendingScroll = useRef<number | null>(null);
+  // Cada carga leva um número; respostas de cargas antigas (troca de filtro) são ignoradas
+  const generation = useRef<Record<CommentTab, number>>({ all: 0, friends: 0 });
 
-  // O formulário fica no meio da lista: ao focar o campo, rola até ele
-  // (depois do teclado abrir e a tela encolher) para não ficar escondido.
-  const listRef = useRef<FlatList<Review>>(null);
-  const formY = useRef(0);
-  const scrollToForm = () =>
-    setTimeout(() => listRef.current?.scrollToOffset({ offset: formY.current, animated: true }), 300);
+  const patchList = (which: CommentTab, change: Partial<ListState>) =>
+    setLists((prev) => ({ ...prev, [which]: { ...prev[which], ...change } }));
 
-  const loadReviews = useCallback(async () => {
-    setReviewsLoading(true);
-    setReviewsError(null);
+  const loadPage = useCallback(
+    async (which: CommentTab, reset: boolean, current: ListState, order: Sort) => {
+      if (!reset && (current.loading || !current.hasMore)) return;
+      const gen = ++generation.current[which];
+      const skip = reset ? 0 : current.items.length;
+      patchList(which, { loading: true, error: null, ...(reset ? { items: [], hasMore: true } : {}) });
+      const query =
+        which === "friends"
+          ? `sort=recent&friends_only=true`
+          : `sort=${order}`;
+      try {
+        const data = await api.get<ApiReview[]>(
+          `/api/v1/reviews/game/${id}?limit=${PAGE_SIZE}&skip=${skip}&${query}`
+        );
+        if (gen !== generation.current[which]) return;
+        const fresh = data.map(mapApiReview);
+        setLists((prev) => {
+          const base = reset ? [] : prev[which].items;
+          const known = new Set(base.map((r) => r.id));
+          return {
+            ...prev,
+            [which]: {
+              items: [...base, ...fresh.filter((r) => !known.has(r.id))],
+              loading: false,
+              loaded: true,
+              hasMore: data.length === PAGE_SIZE,
+              error: null,
+            },
+          };
+        });
+      } catch (e: any) {
+        if (gen !== generation.current[which]) return;
+        patchList(which, { loading: false, loaded: true, error: e?.message ?? "Erro ao carregar comentários" });
+      }
+    },
+    [id]
+  );
+
+  const loadStats = useCallback(async () => {
     try {
       const [data, reported] = await Promise.all([
-        api.get<ApiReview[]>(`/api/v1/reviews/game/${id}?limit=100`),
+        api.get<ApiReview[]>(`/api/v1/reviews/game/${id}?limit=${STATS_LIMIT}`),
         api.get<string[]>(`/api/v1/reviews/game/${id}/my-reports`).catch(() => [] as string[]),
       ]);
+      setStatsReviews(data.map(mapApiReview));
       setReportedIds(reported);
-      // especialistas primeiro; dentro de cada grupo, mais recentes primeiro (ordem da API)
-      const mapped = data.map(mapApiReview);
-      setReviews([...mapped.filter((r) => r.isExpert), ...mapped.filter((r) => !r.isExpert)]);
-    } catch (e: any) {
-      setReviewsError(e.message ?? "Erro ao carregar comentários");
-    } finally {
-      setReviewsLoading(false);
+    } catch {
+      // o resumo fica sem nota; a lista mostra o erro dela
+    }
+  }, [id]);
+
+  const loadFriendsSummary = useCallback(async () => {
+    try {
+      setFriendsSummary(await api.get<ApiGameFriendsSummary>(`/api/v1/games/${id}/friends`));
+    } catch {
+      setFriendsSummary(null);
     }
   }, [id]);
 
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    loadStats();
+    loadFriendsSummary();
+    loadPage("all", true, EMPTY_LIST, "recent");
+  }, [loadStats, loadFriendsSummary, loadPage]);
 
-  // Recarrega a conta ao abrir a tela: se foi silenciado, os botões de comentário somem
+  // Recarrega a conta ao abrir a tela: se foi silenciado, a barra de comentar some
   useFocusEffect(
     useCallback(() => {
       refreshMe().catch(() => {});
     }, [refreshMe])
   );
 
-  const myReview = reviews.find((r) => r.userId === user?.id);
+  const myReview = myReviewFor(id) ?? statsReviews.find((r) => r.userId === user?.id);
 
-  const averageOf = (list: Review[]) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : 0);
-  const userReviews = reviews.filter((r) => !r.isExpert);
-  const expertReviews = reviews.filter((r) => r.isExpert);
-  const userAverage = averageOf(userReviews);
-  const expertAverage = averageOf(expertReviews);
-  const breakdown = useMemo(
-    () => [5, 4, 3, 2, 1].map((stars) => ({ stars, count: reviews.filter((r) => r.rating === stars).length })),
-    [reviews]
-  );
+  const stats: RatingStats = useMemo(() => {
+    const users = statsReviews.filter((r) => !r.isExpert);
+    const experts = statsReviews.filter((r) => r.isExpert);
+    return {
+      userAverage: average(users),
+      userCount: users.length,
+      expertAverage: average(experts),
+      expertCount: experts.length,
+      breakdown: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: statsReviews.filter((r) => r.rating === stars).length })),
+      total: statsReviews.length,
+    };
+  }, [statsReviews]);
+  const headline = stats.userAverage ?? stats.expertAverage;
+  const friendIds = useMemo(() => new Set(lists.friends.items.map((r) => r.userId)), [lists.friends.items]);
 
-  const openForm = () => {
-    // Backend aceita 1 avaliação por usuário por jogo: se já existe, o formulário edita
-    setFormRating(myReview?.rating ?? 0);
-    setFormText(myReview?.body ?? "");
-    setFormError(null);
-    setFormOpen(true);
-    scrollToForm();
+  // ── Abas e filtros ──────────────────────────────────────
+  const changeTab = (next: CommentTab) => {
+    if (next === tab) return;
+    offsets.current[tab] = currentOffset.current;
+    // se a lista já passou do topo, a outra aba abre com as abas ainda fixas no alto
+    const pinned = Math.min(currentOffset.current, headerHeight.current);
+    pendingScroll.current = Math.max(offsets.current[next], pinned);
+    setTab(next);
+    if (!lists[next].loaded) loadPage(next, true, lists[next], sort);
   };
 
-  const submitReview = async () => {
-    if (formRating === 0) {
-      setFormError("Selecione uma nota de 1 a 5 estrelas.");
-      return;
-    }
-    if (formText.trim().length < MIN_COMMENT_LENGTH) {
-      setFormError(`O comentário precisa ter pelo menos ${MIN_COMMENT_LENGTH} caracteres.`);
-      return;
-    }
-    setSubmitting(true);
-    setFormError(null);
+  const changeSort = (next: Sort) => {
+    if (next === sort) return;
+    setSort(next);
+    loadPage("all", true, lists.all, next);
+  };
+
+  // ── Curtir ("útil") com resposta imediata ──────────────
+  const updateReview = (reviewId: string, change: (r: Review) => Review) =>
+    setLists((prev) => ({
+      all: { ...prev.all, items: prev.all.items.map((r) => (r.id === reviewId ? change(r) : r)) },
+      friends: { ...prev.friends, items: prev.friends.items.map((r) => (r.id === reviewId ? change(r) : r)) },
+    }));
+
+  const toggleLike = async (review: Review) => {
+    const liked = !review.likedByMe;
+    const flip = (r: Review): Review => ({ ...r, likedByMe: liked, likeCount: Math.max(0, r.likeCount + (liked ? 1 : -1)) });
+    updateReview(review.id, flip);
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
-      const body = { rating: starsToApiRating(formRating), body: formText.trim() };
-      if (myReview) await api.patch(`/api/v1/reviews/${myReview.id}`, body);
-      else await api.post("/api/v1/reviews", { game_id: id, ...body });
-      setFormOpen(false);
-      await Promise.all([loadReviews(), refreshMyReviews()]);
+      if (liked) await api.post(`/api/v1/reviews/${review.id}/like`, {});
+      else await api.delete(`/api/v1/reviews/${review.id}/like`);
     } catch (e: any) {
-      setFormError(actionErrorMessage(e, "Não foi possível enviar o comentário.", refreshMe));
-    } finally {
-      setSubmitting(false);
+      updateReview(review.id, () => review);
+      setNotice(actionErrorMessage(e, "Não foi possível registrar sua curtida.", refreshMe));
     }
   };
 
-  const onToggleFollow = (review: Review) =>
-    toggleFollow(review.userId).catch((e) => setReviewsError(e.message ?? "Não foi possível seguir o especialista."));
+  // ── Escrever / editar / excluir / denunciar ────────────
+  const openComposer = () => {
+    if (isExpert) router.push(`/especialista/nova-analise?jogoId=${id}`);
+    else setSheetOpen(true);
+  };
+
+  const onSaved = (saved: ApiReview) => {
+    const review = mapApiReview(saved);
+    // entra no topo da lista na hora, já com o spoiler aplicado
+    setLists((prev) => ({
+      ...prev,
+      all: { ...prev.all, items: [review, ...prev.all.items.filter((r) => r.id !== review.id)] },
+      friends: { ...prev.friends, items: prev.friends.items.map((r) => (r.id === review.id ? review : r)) },
+    }));
+    setNotice(null);
+    pendingScroll.current = 0;
+    if (tab !== "all") setTab("all");
+    loadStats();
+  };
+
+  const deleteReview = (review: Review) =>
+    confirmAction(review.userId === user?.id ? "Excluir seu comentário?" : `Excluir o comentário de ${review.author}?`, async () => {
+      try {
+        await api.delete(`/api/v1/reviews/${review.id}`);
+        setLists((prev) => ({
+          all: { ...prev.all, items: prev.all.items.filter((r) => r.id !== review.id) },
+          friends: { ...prev.friends, items: prev.friends.items.filter((r) => r.id !== review.id) },
+        }));
+        await Promise.all([loadStats(), refreshMyReviews()]);
+      } catch (e: any) {
+        setNotice(actionErrorMessage(e, "Não foi possível excluir o comentário.", refreshMe));
+      }
+    });
 
   const submitReport = async (reason: ReportReason) => {
     if (!reportTarget) return;
@@ -170,7 +287,7 @@ export default function DetalheJogo() {
       await api.post(`/api/v1/reviews/${reportTarget.id}/report`, { reason });
       setReportedIds((prev) => [...prev, reportTarget.id]);
       setReportTarget(null);
-      setReportNotice("Denúncia enviada");
+      setNotice("Denúncia enviada");
     } catch (e: any) {
       setReportError(actionErrorMessage(e, "Não foi possível enviar a denúncia.", refreshMe));
     } finally {
@@ -178,320 +295,261 @@ export default function DetalheJogo() {
     }
   };
 
-  // O autor exclui o próprio comentário; admin e moderador excluem qualquer um (moderação)
-  const deleteReview = (review: Review) =>
-    confirmAction(review.userId === user?.id ? "Excluir seu comentário?" : `Excluir o comentário de ${review.author}?`, async () => {
-      try {
-        await api.delete(`/api/v1/reviews/${review.id}`);
-        await Promise.all([loadReviews(), refreshMyReviews()]);
-      } catch (e: any) {
-        setReviewsError(actionErrorMessage(e, "Não foi possível excluir o comentário.", refreshMe));
-      }
-    });
+  const menuOptions = (review: Review): CommentMenuOption[] => {
+    if (isMuted) return [];
+    const mine = review.userId === user?.id;
+    const options: CommentMenuOption[] = [];
+    // TEXTOS EDITÁVEIS — ações do menu "⋯"
+    if (mine) options.push({ label: "Editar", icon: "create-outline", onPress: openComposer });
+    if (!mine && !reportedIds.includes(review.id))
+      options.push({
+        label: "Denunciar",
+        icon: "flag-outline",
+        onPress: () => {
+          setReportError(null);
+          setReportTarget(review);
+        },
+      });
+    if (mine || canModerate) options.push({ label: "Excluir", icon: "trash-outline", danger: true, onPress: () => deleteReview(review) });
+    return options;
+  };
+
+  const inviteFriends = () =>
+    Share.share({ message: `Vem comentar ${game?.title ?? "este jogo"} comigo no GameStar!` }).catch(() => {});
+
+  // ── Linhas da lista ────────────────────────────────────
+  const current = lists[tab];
+  const rows: Row[] = useMemo(() => {
+    const out: Row[] = [{ kind: "tabs" }];
+    if (tab === "all") out.push({ kind: "sorts" });
+    if (tab === "friends" && friendsSummary && friendsSummary.friend_count > 0)
+      out.push({ kind: "friends-summary", summary: friendsSummary });
+    current.items.forEach((review) => out.push({ kind: "review", review }));
+    if (current.loading && current.items.length === 0) [0, 1, 2].forEach((index) => out.push({ kind: "skeleton", index }));
+    else if (current.error && current.items.length === 0) out.push({ kind: "error", message: current.error });
+    else if (current.loaded && current.items.length === 0) out.push({ kind: "empty" });
+    if (current.items.length > 0 && (current.loading || (tab === "friends" && !current.hasMore))) out.push({ kind: "more" });
+    return out;
+  }, [tab, current, friendsSummary]);
+
+  // Restaura a rolagem da aba depois que a lista dela foi desenhada
+  useEffect(() => {
+    if (pendingScroll.current === null) return;
+    const offset = pendingScroll.current;
+    pendingScroll.current = null;
+    requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset, animated: false }));
+  }, [tab, rows.length]);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    currentOffset.current = e.nativeEvent.contentOffset.y;
+  };
 
   if (!game) {
     return (
       <Screen>
-        <TopBar />
-        <View style={styles.content}>
+        <View style={styles.center}>
           {gamesLoading ? (
             <ActivityIndicator color={colors.accent} />
           ) : (
             <Text style={{ color: colors.textPrimary }}>Jogo não encontrado.</Text>
           )}
         </View>
+        <BottomTabs />
       </Screen>
     );
   }
 
-  const meta = [game.genre, game.developer, game.year].filter(Boolean).join(" · ");
+  const header = (
+    <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
+      <GameBanner
+        title={game.title}
+        coverUrl={game.image?.uri ?? null}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      />
+
+      <View style={styles.summary}>
+        <View style={styles.summaryLeft}>
+          {headline !== null ? (
+            <>
+              <StarRating rating={headline} size={14} />
+              <Text style={[styles.score, { color: colors.textPrimary }]}>{headline.toFixed(1).replace(".", ",")}</Text>
+            </>
+          ) : (
+            // TEXTO EDITÁVEL
+            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Sem notas</Text>
+          )}
+          <Text style={{ color: colors.textSecondary, fontSize: 13 }} maxFontSizeMultiplier={1.3}>
+            · {stats.total >= STATS_LIMIT ? `${STATS_LIMIT}+ comentários` : plural(stats.total, "comentário", "comentários")}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => setDetailsOpen(true)}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Detalhes do jogo"
+        >
+          {/* TEXTO EDITÁVEL */}
+          <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "700" }} maxFontSizeMultiplier={1.3}>
+            Detalhes ›
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* STATUS NA LISTA (jogando, completo...): só para conta normal */}
+      {!isExpert && (
+        <View>
+          {/* TEXTO EDITÁVEL */}
+          <Text style={[styles.caption, { color: colors.textSecondary }]}>Na minha lista</Text>
+          <FilterPills
+            options={STATUS_OPTIONS}
+            selected={statuses[game.id]}
+            sidePadding={16}
+            // tocar no status já selecionado remove o jogo da lista
+            onSelect={(s) => {
+              setStatusError(null);
+              setStatus(game.id, statuses[game.id] === s ? null : s).catch((e) =>
+                setStatusError(e.message ?? "Não foi possível atualizar sua lista.")
+              );
+            }}
+          />
+          {statusError && <Text style={[styles.inlineError, { color: colors.danger }]}>{statusError}</Text>}
+        </View>
+      )}
+    </View>
+  );
+
+  const renderRow = ({ item }: { item: Row }) => {
+    switch (item.kind) {
+      case "tabs":
+        return (
+          <CommentTabs active={tab} friendCount={friendsSummary ? friendsSummary.friend_count : null} onChange={changeTab} />
+        );
+      case "sorts":
+        return (
+          <View style={{ paddingTop: 10 }}>
+            <FilterPills options={SORT_OPTIONS} selected={sort} sidePadding={16} onSelect={changeSort} />
+            {notice && <Text style={[styles.notice, { color: colors.success }]}>{notice}</Text>}
+          </View>
+        );
+      case "friends-summary":
+        return <FriendsSummaryCard summary={item.summary} />;
+      case "skeleton":
+        return <CommentSkeleton />;
+      case "error":
+        return (
+          <View style={styles.emptyBox}>
+            <Text style={{ color: colors.danger, fontSize: 13, textAlign: "center" }}>{item.message}</Text>
+            <TouchableOpacity onPress={() => loadPage(tab, true, current, sort)} style={[styles.outline, { borderColor: colors.accent }]}>
+              <Text style={{ color: colors.accent, fontWeight: "700" }}>Tentar de novo</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      case "empty":
+        return <EmptyState />;
+      case "more":
+        return current.loading ? (
+          <ActivityIndicator color={colors.accent} style={{ marginVertical: 12 }} />
+        ) : (
+          <TouchableOpacity onPress={inviteFriends} style={styles.footerLink} hitSlop={8}>
+            {/* TEXTO EDITÁVEL */}
+            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "700" }}>Convidar amigos para comentar</Text>
+          </TouchableOpacity>
+        );
+      case "review": {
+        const review = item.review;
+        const mine = review.userId === user?.id;
+        return (
+          <CommentCard
+            review={review}
+            isMine={mine}
+            isFriend={tab === "friends" || friendIds.has(review.userId)}
+            following={isFollowing(review.userId)}
+            showFollow={review.isExpert && !mine}
+            canLike={!mine}
+            hasMenu={menuOptions(review).length > 0}
+            onOpenProfile={() => router.push(`/perfil-publico/${review.userId}`)}
+            onToggleFollow={() => toggleFollow(review.userId).catch((e) => setNotice(e.message ?? "Não foi possível seguir o especialista."))}
+            onToggleLike={() => toggleLike(review)}
+            onMenu={() => setMenuTarget(review)}
+          />
+        );
+      }
+    }
+  };
+
+  function EmptyState() {
+    // TEXTOS EDITÁVEIS — estados vazios das abas
+    if (tab === "all")
+      return (
+        <View style={styles.emptyBox}>
+          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+            Ainda não há comentários. Seja o primeiro a comentar.
+          </Text>
+        </View>
+      );
+    const noFriends = friendsSummary?.friends_total === 0;
+    return (
+      <View style={styles.emptyBox}>
+        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+          {noFriends ? "Você ainda não tem amigos no app." : "Nenhum amigo comentou este jogo ainda."}
+        </Text>
+        <TouchableOpacity
+          onPress={noFriends ? () => router.replace("/amigos") : inviteFriends}
+          style={[styles.outline, { borderColor: colors.accent }]}
+        >
+          <Text style={{ color: colors.accent, fontWeight: "700" }}>{noFriends ? "Encontrar amigos" : "Convidar amigos"}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const keyOf = (row: Row) =>
+    row.kind === "review" ? `r-${row.review.id}` : row.kind === "skeleton" ? `s-${row.index}` : row.kind;
 
   return (
     <Screen>
-      <TopBar />
-
       <FlatList
         ref={listRef}
-        data={reviews}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.content}
+        data={rows}
+        keyExtractor={keyOf}
+        renderItem={renderRow}
+        ListHeaderComponent={header}
+        stickyHeaderIndices={[1]}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        onEndReached={() => {
+          if (current.loaded && !current.error) loadPage(tab, false, current, sort);
+        }}
+        onEndReachedThreshold={0.6}
+        contentContainerStyle={{ paddingBottom: 16 }}
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <View>
-            <TouchableOpacity
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-              style={styles.backRow}
-              hitSlop={8}
-            >
-              <Ionicons name="arrow-back" size={16} color={colors.textSecondary} />
-              {/* TEXTO EDITÁVEL */}
-              <Text style={{ fontSize: 12, color: colors.textSecondary, marginLeft: 4 }}>Voltar</Text>
-            </TouchableOpacity>
-
-            {/* Capa vinda de cover_image_url no backend */}
-            <GameCover image={game.image} />
-
-            <Text style={[styles.title, { color: colors.textPrimary }]}>{game.title}</Text>
-            <Text style={[styles.genre, { color: colors.textSecondary }]}>{meta}</Text>
-
-            {/* STATUS NA LISTA (jogando, completo...): só para conta normal.
-                Na conta especialista esse bloco não aparece. */}
-            {!isExpert && (
-              <>
-                {/* TEXTO EDITÁVEL */}
-                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Na minha lista</Text>
-                <FilterPills
-                  options={STATUS_OPTIONS}
-                  selected={statuses[game.id]}
-                  // tocar no status já selecionado remove o jogo da lista
-                  onSelect={(s) => {
-                    setStatusError(null);
-                    setStatus(game.id, statuses[game.id] === s ? null : s).catch((e) =>
-                      setStatusError(e.message ?? "Não foi possível atualizar sua lista.")
-                    );
-                  }}
-                />
-                {statusError && <Text style={styles.error}>{statusError}</Text>}
-              </>
-            )}
-
-            {/* TEXTO EDITÁVEL */}
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Sinopse do jogo</Text>
-            <Text style={[styles.synopsis, { color: colors.textSecondary }]}>
-              {game.description || "Sem sinopse cadastrada."}
-            </Text>
-
-            <ScreenshotGallery screenshots={game.screenshots} />
-
-            {/* TEXTO EDITÁVEL */}
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Notas</Text>
-            <View style={styles.ratingsRow}>
-              <View>
-                {/* TEXTO EDITÁVEL — média das avaliações das contas normais */}
-                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>
-                  Usuários {userReviews.length ? `(${userAverage.toFixed(1)})` : ""}
-                </Text>
-                {userReviews.length ? (
-                  <StarRating rating={userAverage} size={16} />
-                ) : (
-                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>Sem notas</Text>
-                )}
-              </View>
-              <View>
-                {/* TEXTO EDITÁVEL — "Nota especialista": média das contas especialistas */}
-                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>
-                  Nota especialista {expertReviews.length ? `(${expertAverage.toFixed(1)})` : ""}
-                </Text>
-                {expertReviews.length ? (
-                  <StarRating rating={expertAverage} size={16} />
-                ) : (
-                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>Sem notas</Text>
-                )}
-              </View>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setShowBreakdown((v) => !v)}
-              style={[styles.smallButton, { borderColor: colors.cardBorder }]}
-            >
-              <Text style={{ fontSize: 11, color: colors.textPrimary }}>
-                {showBreakdown ? "Menos notas" : "Mais notas"}
-              </Text>
-            </TouchableOpacity>
-
-            {showBreakdown && (
-              <View style={[styles.breakdown, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-                {breakdown.map(({ stars, count }) => (
-                  <View key={stars} style={styles.breakdownRow}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>{stars}★</Text>
-                    <View style={[styles.barTrack, { backgroundColor: colors.cardBorder }]}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          {
-                            backgroundColor: colors.star,
-                            width: `${reviews.length ? (count / reviews.length) * 100 : 0}%`,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={[styles.breakdownLabel, { color: colors.textSecondary }]}>{count}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {/* TEXTO EDITÁVEL — comentários de especialistas aparecem primeiro, com selo */}
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Comentários {reviews.length ? `(${reviews.length})` : ""}
-            </Text>
-
-            {isMuted ? (
-              <View style={{ marginBottom: 10 }}>
-                {/* TEXTO EDITÁVEL */}
-                <Tag label="Sua conta está silenciada" tone="warn" />
-              </View>
-            ) : !formOpen ? (
-              <TouchableOpacity
-                onPress={() => (isExpert ? router.push(`/especialista/nova-analise?jogoId=${id}`) : openForm())}
-                style={[styles.smallButton, { borderColor: colors.accent, marginBottom: 10 }]}
-              >
-                {/* TEXTO EDITÁVEL — conta especialista publica a "Nota especialista" do jogo */}
-                <Text style={{ fontSize: 11, color: colors.accent }}>
-                  {myReview
-                    ? "Editar meu comentário"
-                    : isExpert
-                      ? "Deixar comentário especialista"
-                      : "Deixar um comentário"}
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <View
-                style={[styles.form, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
-                onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}
-              >
-                <Text style={[styles.ratingLabel, { color: colors.textSecondary }]}>Sua nota</Text>
-                <StarRating rating={formRating} size={28} onRate={setFormRating} />
-                <TextInput
-                  value={formText}
-                  onChangeText={setFormText}
-                  placeholder="Escreva seu comentário..."
-                  placeholderTextColor={colors.textSecondary}
-                  multiline
-                  textAlignVertical="top"
-                  onFocus={scrollToForm}
-                  selectionColor={colors.accent}
-                  style={[
-                    styles.textInput,
-                    { color: colors.textPrimary, borderColor: colors.cardBorder, backgroundColor: colors.background },
-                  ]}
-                />
-                {formError && <Text style={styles.error}>{formError}</Text>}
-                <View style={styles.formActions}>
-                  <TouchableOpacity onPress={() => setFormOpen(false)} disabled={submitting}>
-                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={submitReview}
-                    disabled={submitting}
-                    style={[styles.publishButton, { backgroundColor: colors.accent }]}
-                  >
-                    {submitting ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <Text style={styles.publishText}>{myReview ? "Salvar" : "Publicar"}</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {reviewsError && <Text style={styles.error}>{reviewsError}</Text>}
-            {reportNotice && <Text style={{ color: colors.success, fontSize: 11, marginBottom: 6 }}>{reportNotice}</Text>}
-          </View>
-        }
-        ListEmptyComponent={
-          reviewsLoading ? (
-            <ActivityIndicator color={colors.accent} />
-          ) : reviewsError ? null : (
-            <Text style={{ fontSize: 12, color: colors.textSecondary }}>Nenhum comentário ainda. Seja o primeiro!</Text>
-          )
-        }
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.commentCard,
-              { backgroundColor: colors.card, borderColor: item.isExpert ? colors.accent : colors.cardBorder },
-            ]}
-          >
-            <Ionicons
-              name={item.isExpert ? "ribbon-outline" : "person-circle-outline"}
-              size={22}
-              color={item.isExpert ? colors.accent : colors.textSecondary}
-            />
-            <View style={{ marginLeft: 8, flex: 1 }}>
-              <View style={styles.commentHeader}>
-                {/* CAMINHO — tocar no nome de qualquer autor abre o perfil dele (src/app/perfil-publico/[id].tsx) */}
-                <TouchableOpacity
-                  onPress={() => router.push(`/perfil-publico/${item.userId}`)}
-                  hitSlop={6}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: colors.textPrimary }}>{item.author}</Text>
-                </TouchableOpacity>
-                <StarRating rating={item.rating} size={11} />
-              </View>
-              {/* SELO ESPECIALISTA + botão seguir (não aparece no próprio comentário) */}
-              {item.isExpert && (
-                <View style={styles.expertRow}>
-                  <Text style={{ fontSize: 10, fontWeight: "700", color: colors.accent }}>
-                    Especialista{item.expertiseArea ? ` · ${EXPERT_AREA_LABELS[item.expertiseArea]}` : ""}
-                  </Text>
-                  {item.userId !== user?.id && (
-                    <TouchableOpacity
-                      onPress={() => onToggleFollow(item)}
-                      hitSlop={6}
-                      style={[
-                        styles.followButton,
-                        {
-                          borderColor: colors.accent,
-                          backgroundColor: isFollowing(item.userId) ? colors.accent : "transparent",
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          fontWeight: "600",
-                          color: isFollowing(item.userId) ? "#FFFFFF" : colors.accent,
-                        }}
-                      >
-                        {isFollowing(item.userId) ? "Seguindo" : "Seguir"}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-              {item.isExpert && item.title ? (
-                <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textPrimary, marginBottom: 2 }}>{item.title}</Text>
-              ) : null}
-              <Text style={{ fontSize: 11, color: colors.textSecondary }}>{item.body}</Text>
-              {item.isExpert && item.pros ? (
-                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                  <Text style={{ fontWeight: "700", color: colors.success }}>Prós: </Text>
-                  {item.pros}
-                </Text>
-              ) : null}
-              {item.isExpert && item.cons ? (
-                <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
-                  <Text style={{ fontWeight: "700", color: colors.danger }}>Contras: </Text>
-                  {item.cons}
-                </Text>
-              ) : null}
-              <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 2 }}>{formatDate(item.date)}</Text>
-            </View>
-            {/* DENUNCIAR: bandeira nos comentários dos outros (apagada depois de denunciar); some para conta silenciada */}
-            {!isMuted && item.userId !== user?.id && (
-              <TouchableOpacity
-                onPress={() => {
-                  setReportError(null);
-                  setReportNotice(null);
-                  setReportTarget(item);
-                }}
-                disabled={reportedIds.includes(item.id)}
-                hitSlop={8}
-                style={{ marginLeft: 8, opacity: reportedIds.includes(item.id) ? 0.35 : 1 }}
-              >
-                <Ionicons name="flag-outline" size={16} color={colors.textSecondary} />
-              </TouchableOpacity>
-            )}
-            {!isMuted && (item.userId === user?.id || canModerate) && (
-              <TouchableOpacity onPress={() => deleteReview(item)} hitSlop={8} style={{ marginLeft: 8 }}>
-                <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
       />
+
+      {isMuted ? (
+        <View style={[styles.mutedBar, { borderColor: colors.cardBorder }]}>
+          {/* TEXTO EDITÁVEL */}
+          <Tag label="Sua conta está silenciada" tone="warn" />
+        </View>
+      ) : (
+        <CommentComposerBar
+          avatarUrl={user?.avatarUrl ?? null}
+          name={user?.displayName || user?.username || "Você"}
+          // TEXTOS EDITÁVEIS
+          label={myReview ? "Editar seu comentário" : isExpert ? "Deixar comentário especialista" : "Escreva um comentário…"}
+          onPress={openComposer}
+        />
+      )}
+      <BottomTabs />
+
+      <CommentSheet
+        visible={sheetOpen}
+        gameId={game.id}
+        gameTitle={game.title}
+        onClose={() => setSheetOpen(false)}
+        onSaved={onSaved}
+      />
+      <GameDetailsSheet visible={detailsOpen} game={game} stats={stats} onClose={() => setDetailsOpen(false)} />
+      <CommentMenu visible={menuTarget !== null} options={menuTarget ? menuOptions(menuTarget) : []} onClose={() => setMenuTarget(null)} />
       <ReportModal
         visible={reportTarget !== null}
         submitting={reporting}
@@ -499,48 +557,21 @@ export default function DetalheJogo() {
         onSubmit={submitReport}
         onCancel={() => setReportTarget(null)}
       />
-      <BottomTabs />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 12 },
-  backRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
-  title: { fontSize: 17, fontWeight: "700" },
-  genre: { fontSize: 11, marginBottom: 4 },
-  sectionTitle: { fontSize: 13, fontWeight: "600", marginTop: 10, marginBottom: 6 },
-  synopsis: { fontSize: 12, lineHeight: 18 },
-  ratingsRow: { flexDirection: "row", gap: 24, marginBottom: 8 },
-  ratingLabel: { fontSize: 10, marginBottom: 4 },
-  smallButton: {
-    alignSelf: "flex-start",
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginBottom: 6,
-  },
-  breakdown: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4, marginBottom: 6 },
-  breakdownRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  breakdownLabel: { fontSize: 11, width: 22 },
-  barTrack: { flex: 1, height: 6, borderRadius: 3, overflow: "hidden" },
-  barFill: { height: "100%", borderRadius: 3 },
-  form: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 8, marginBottom: 10 },
-  textInput: { borderWidth: 1, borderRadius: 8, padding: 8, minHeight: 80, fontSize: 12 },
-  formActions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 16 },
-  publishButton: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, minWidth: 80, alignItems: "center" },
-  publishText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
-  error: { color: "#E05252", fontSize: 11, marginBottom: 6 },
-  commentCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  commentHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 2 },
-  expertRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  followButton: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  summary: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  summaryLeft: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, flexWrap: "wrap" },
+  score: { fontSize: 14, fontWeight: "800" },
+  caption: { fontSize: 11, paddingHorizontal: 16, marginBottom: 4 },
+  inlineError: { fontSize: 12, paddingHorizontal: 16, marginBottom: 6 },
+  notice: { fontSize: 12, paddingHorizontal: 16, marginBottom: 6 },
+  emptyBox: { alignItems: "center", gap: 12, paddingHorizontal: 32, paddingVertical: 28 },
+  emptyText: { fontSize: 14, textAlign: "center", lineHeight: 20 },
+  outline: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: "center" },
+  footerLink: { alignItems: "center", paddingVertical: 14, minHeight: 44 },
+  mutedBar: { paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
 });

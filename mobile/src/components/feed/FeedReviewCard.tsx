@@ -40,7 +40,9 @@ export default function FeedReviewCard({
   const { colors } = useAppTheme();
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const r = mapApiReview(review);
+  const hidden = r.isSpoiler && !revealed;
 
   return (
     <View style={[styles.page, { height }]}>
@@ -77,17 +79,31 @@ export default function FeedReviewCard({
 
         {!!r.title && <Text style={[styles.reviewTitle, { color: colors.textPrimary }]}>{r.title}</Text>}
 
-        <Text
-          style={[styles.body, { color: colors.textPrimary }]}
-          numberOfLines={BODY_LINES}
-          // Android só informa as linhas visíveis: chegar ao limite já indica texto cortado
-          onTextLayout={(e) => setTruncated(e.nativeEvent.lines.length >= BODY_LINES)}
-        >
-          {r.body}
-        </Text>
+        {hidden ? (
+          // Spoiler: o texto só aparece quando a pessoa toca
+          <TouchableOpacity
+            onPress={() => setRevealed(true)}
+            style={[styles.spoiler, { backgroundColor: colors.inputBackground, borderColor: colors.cardBorder }]}
+            accessibilityRole="button"
+            accessibilityLabel="Comentário com spoiler. Toque para mostrar o texto."
+          >
+            <Ionicons name="eye-off-outline" size={18} color={colors.textSecondary} />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "600" }}>Spoiler · Toque para ver</Text>
+          </TouchableOpacity>
+        ) : (
+          <Text
+            style={[styles.body, { color: colors.textPrimary }]}
+            numberOfLines={BODY_LINES}
+            // Android só informa as linhas visíveis: chegar ao limite já indica texto cortado
+            onTextLayout={(e) => setTruncated(e.nativeEvent.lines.length >= BODY_LINES)}
+          >
+            {r.body}
+          </Text>
+        )}
 
         <View style={styles.footer}>
-          {truncated || r.body.length > LONG_BODY_CHARS ? (
+          {!hidden && (truncated || r.body.length > LONG_BODY_CHARS) ? (
             <TouchableOpacity onPress={() => setExpanded(true)} hitSlop={8}>
               {/* TEXTO EDITÁVEL */}
               <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}>ver mais</Text>
@@ -172,4 +188,14 @@ const styles = StyleSheet.create({
   full: { borderWidth: 1, borderRadius: 14, padding: 16, maxHeight: "80%", gap: 10 },
   fullHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   extra: { fontSize: 13, marginTop: 8 },
+  spoiler: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 10,
+    minHeight: 64,
+  },
 });

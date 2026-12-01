@@ -8,7 +8,7 @@ import ReportModal from "../components/ReportModal";
 import FeedReviewCard from "../components/feed/FeedReviewCard";
 import FeedInviteCard from "../components/feed/FeedInviteCard";
 import FeedEndCard from "../components/feed/FeedEndCard";
-import FeedCommentSheet from "../components/feed/FeedCommentSheet";
+import CommentSheet from "../components/CommentSheet";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
@@ -240,7 +240,7 @@ export default function Feed() {
       </View>
 
       {commentTarget && (
-        <FeedCommentSheet
+        <CommentSheet
           visible
           gameId={commentTarget.gameId}
           gameTitle={commentTarget.gameTitle}

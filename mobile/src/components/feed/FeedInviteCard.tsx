@@ -6,7 +6,7 @@ import { ApiFeedGameRating, ApiFeedInviteGame, starsToApiRating } from "../../ty
 import StarRating from "../StarRating";
 import FeedGameHeader from "./FeedGameHeader";
 import FeedBackdrop from "./FeedBackdrop";
-import FeedCommentSheet from "./FeedCommentSheet";
+import CommentSheet from "../CommentSheet";
 
 // Convite do Feed: pede a nota de um jogo que a pessoa ainda não avaliou.
 // Tocar numa estrela já salva a nota (POST /reviews, sem texto); "Escrever comentário" abre a
@@ -78,13 +78,13 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
         {!!error && <Text style={{ color: colors.danger, fontSize: 12, textAlign: "center" }}>{error}</Text>}
       </View>
 
-      <FeedCommentSheet
+      <CommentSheet
         visible={commenting}
         gameId={game.id}
         gameTitle={game.title}
         initialStars={stars}
         onClose={() => setCommenting(false)}
-        onSaved={setStars}
+        onSaved={(review) => setStars(Math.max(1, Math.round(review.rating / 2)))}
       />
     </View>
   );

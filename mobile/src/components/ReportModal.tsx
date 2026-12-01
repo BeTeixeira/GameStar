@@ -12,7 +12,8 @@ type Props = {
   onCancel: () => void;
 };
 
-// Escolha do motivo ao denunciar um comentário (motivos em REPORT_REASONS, src/types/index.ts).
+// Confirmação ao denunciar um comentário. O motivo é opcional: sem escolha, vai como "outro"
+// (motivos em REPORT_REASONS, src/types/index.ts).
 export default function ReportModal({ visible, submitting, error, onSubmit, onCancel }: Props) {
   const { colors } = useAppTheme();
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -24,12 +25,12 @@ export default function ReportModal({ visible, submitting, error, onSubmit, onCa
   return (
     <ConfirmModal
       visible={visible}
-      title="Denunciar comentário"
-      message="Por que este comentário deve ser analisado?"
+      title="Denunciar este comentário?"
+      message="Se quiser, diga o motivo (opcional)."
       confirmLabel="Denunciar"
       danger
-      confirmDisabled={!reason || submitting}
-      onConfirm={() => reason && onSubmit(reason)}
+      confirmDisabled={submitting}
+      onConfirm={() => onSubmit(reason ?? "outro")}
       onCancel={onCancel}
     >
       {REPORT_REASONS.map((option) => {
@@ -37,7 +38,7 @@ export default function ReportModal({ visible, submitting, error, onSubmit, onCa
         return (
           <TouchableOpacity
             key={option.value}
-            onPress={() => setReason(option.value)}
+            onPress={() => setReason(active ? null : option.value)}
             style={[
               styles.option,
               { borderColor: active ? colors.accent : colors.cardBorder, backgroundColor: active ? colors.pillActive : "transparent" },
