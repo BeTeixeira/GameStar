@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import or_, select, true, update as sql_update
+from sqlalchemy import func, or_, select, true, update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +73,28 @@ class ReviewRepository(AbstractReviewRepository):
             )
         result = await self._session.execute(
             statement.order_by(Review.created_at.desc()).offset(skip).limit(limit)
+        )
+        return list(result.scalars().all())
+
+    async def list_feed_ids(self, exclude_user_id: uuid.UUID) -> list[uuid.UUID]:
+        result = await self._session.execute(
+            select(Review.id)
+            .join(User, Review.user_id == User.id)
+            .where(
+                Review.user_id != exclude_user_id,
+                User.is_active == true(),
+                Review.body.is_not(None),
+                func.length(func.trim(Review.body)) > 0,
+            )
+            .order_by(Review.id)
+        )
+        return list(result.scalars().all())
+
+    async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:
+        if not review_ids:
+            return []
+        result = await self._session.execute(
+            select(Review).options(_WITH_USER, _WITH_GAME).where(Review.id.in_(review_ids))
         )
         return list(result.scalars().all())
 

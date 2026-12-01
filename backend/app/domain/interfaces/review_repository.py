@@ -26,6 +26,14 @@ class AbstractReviewRepository(ABC):
         """Comentários mais novos primeiro, filtrados por texto, autor ou jogo."""
 
     @abstractmethod
+    async def list_feed_ids(self, exclude_user_id: uuid.UUID) -> list[uuid.UUID]:
+        """Ids dos comentários com texto, de contas ativas e de outros usuários, por id."""
+
+    @abstractmethod
+    async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:
+        """Comentários com autor e jogo carregados (a ordem não é garantida)."""
+
+    @abstractmethod
     async def create(self, user_id: uuid.UUID, data: ReviewCreate) -> Review: ...
 
     @abstractmethod

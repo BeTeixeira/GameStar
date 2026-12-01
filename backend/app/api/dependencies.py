@@ -28,6 +28,7 @@ from app.services import (
     AdminService,
     BadgeService,
     ExpertRequestService,
+    FeedService,
     FollowService,
     FriendshipService,
     GameService,
@@ -60,6 +61,10 @@ def get_steam_import_service(
     session: DbSession, store: Annotated[AbstractSteamStore, Depends(get_steam_store)]
 ) -> SteamImportService:
     return SteamImportService(store, GameRepository(session))
+
+
+def get_feed_service(session: DbSession) -> FeedService:
+    return FeedService(ReviewRepository(session), GameRepository(session))
 
 
 def get_library_service(session: DbSession) -> LibraryService:
@@ -126,6 +131,7 @@ ExpertRequestServiceDep = Annotated[ExpertRequestService, Depends(get_expert_req
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
+FeedServiceDep = Annotated[FeedService, Depends(get_feed_service)]
 SteamImportServiceDep = Annotated[SteamImportService, Depends(get_steam_import_service)]
 LibraryServiceDep = Annotated[LibraryService, Depends(get_library_service)]
 BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]

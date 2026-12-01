@@ -16,6 +16,7 @@ def to_review_response(review: Review) -> ReviewResponse:
     if review.user is not None:
         resp.username = review.user.username
         resp.display_name = review.user.display_name
+        resp.avatar_url = review.user.avatar_url
         resp.is_expert = review.user.is_expert
         resp.expertise_area = review.user.expertise_area
     if review.game is not None:

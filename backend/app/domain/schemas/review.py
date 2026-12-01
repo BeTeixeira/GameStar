@@ -40,6 +40,7 @@ class ReviewResponse(BaseModel):
     game_title: str | None = None
     game_cover_url: str | None = None
     username: str | None = None
+    avatar_url: str | None = None
     # Autor: conta especialista ganha selo e entra na "Nota especialista" do jogo
     display_name: str | None = None
     is_expert: bool = False
