@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.models.game import Game
+from app.domain.models.review import Review
 from app.domain.schemas.game import GameCreate, GameUpdate
 
 
@@ -25,6 +26,17 @@ class GameRepository(AbstractGameRepository):
             select(Game).where(func.lower(Game.title) == title.strip().lower()).limit(1)
         )
         return result.scalar_one_or_none()
+
+    async def list_unreviewed(self, user_id: uuid.UUID) -> list[tuple[Game, int]]:
+        reviewed = select(Review.game_id).where(Review.user_id == user_id)
+        result = await self._session.execute(
+            select(Game, func.count(Review.id))
+            .outerjoin(Review, Review.game_id == Game.id)
+            .where(Game.id.not_in(reviewed))
+            .group_by(Game.id)
+            .order_by(Game.id)
+        )
+        return [(game, count) for game, count in result.all()]
 
     async def list_all(self, *, skip: int = 0, limit: int = 20) -> list[Game]:
         result = await self._session.execute(

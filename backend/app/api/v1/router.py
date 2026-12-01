@@ -5,6 +5,7 @@ from app.api.v1.endpoints import (
     auth,
     badges,
     expert_requests,
+    feed,
     friends,
     games,
     library,
@@ -20,6 +21,7 @@ router.include_router(auth.router)
 router.include_router(users.router)
 router.include_router(games.router)
 router.include_router(reviews.router)
+router.include_router(feed.router)
 router.include_router(library.router)
 router.include_router(badges.router)
 router.include_router(friends.router)

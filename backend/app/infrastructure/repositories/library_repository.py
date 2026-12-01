@@ -27,6 +27,18 @@ class LibraryRepository(AbstractLibraryRepository):
         )
         return list(result.scalars().all())
 
+    async def list_for_game(
+        self, game_id: uuid.UUID, user_ids: list[uuid.UUID]
+    ) -> list[LibraryEntry]:
+        if not user_ids:
+            return []
+        result = await self._session.execute(
+            select(LibraryEntry).where(
+                LibraryEntry.game_id == game_id, LibraryEntry.user_id.in_(user_ids)
+            )
+        )
+        return list(result.scalars().all())
+
     async def create(
         self, user_id: uuid.UUID, game_id: uuid.UUID, status: LibraryStatus
     ) -> LibraryEntry:

@@ -1,0 +1,101 @@
+import random
+import uuid
+from dataclasses import dataclass
+
+from app.domain.interfaces.game_repository import AbstractGameRepository
+from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
+from app.domain.models.game import Game
+from app.domain.models.review import Review
+
+FEED_PAGE_SIZE = 10
+# Convite para avaliar entra depois destes comentários da página (posição 1..10)
+INVITE_AFTER = (5, 10)
+
+
+@dataclass
+class FeedEntry:
+    review: Review | None = None
+    game: Game | None = None
+    review_count: int = 0
+    rating: GameRatingSummary | None = None
+
+
+@dataclass
+class FeedResult:
+    entries: list[FeedEntry]
+    has_more: bool
+
+
+class FeedService:
+    """Feed estilo Reels: comentários sorteados por uma semente que o app escolhe.
+
+    Mesma semente = mesma ordem, então as páginas de uma sessão nunca se repetem.
+    Quando a recomendação existir, ela substitui o sorteio aqui, na mesma rota.
+    """
+
+    def __init__(self, reviews: AbstractReviewRepository, games: AbstractGameRepository) -> None:
+        self._reviews = reviews
+        self._games = games
+
+    async def get_page(
+        self, viewer_id: uuid.UUID, *, seed: int, page: int, invites: bool
+    ) -> FeedResult:
+        ids = await self._reviews.list_feed_ids(viewer_id)
+        random.Random(seed).shuffle(ids)
+        start = page * FEED_PAGE_SIZE
+        page_ids = ids[start : start + FEED_PAGE_SIZE]
+        has_more = start + FEED_PAGE_SIZE < len(ids)
+
+        by_id = {review.id: review for review in await self._reviews.get_many(page_ids)}
+        reviews = [by_id[review_id] for review_id in page_ids if review_id in by_id]
+        entries = [FeedEntry(review=review) for review in reviews]
+        if invites and entries:
+            entries = await self._with_invites(entries, viewer_id, seed, page, has_more)
+        await self._attach_ratings(entries)
+        return FeedResult(entries=entries, has_more=has_more)
+
+    async def _attach_ratings(self, entries: list[FeedEntry]) -> None:
+        """Nota do jogo de cada tela (a mesma da página do jogo)."""
+        game_ids = [
+            entry.review.game_id if entry.review is not None else entry.game.id
+            for entry in entries
+            if entry.review is not None or entry.game is not None
+        ]
+        summaries = await self._reviews.rating_summaries(game_ids)
+        for entry in entries:
+            game_id = entry.review.game_id if entry.review is not None else entry.game.id
+            entry.rating = summaries.get(game_id, GameRatingSummary())
+
+    async def _with_invites(
+        self,
+        entries: list[FeedEntry],
+        viewer_id: uuid.UUID,
+        seed: int,
+        page: int,
+        has_more: bool,
+    ) -> list[FeedEntry]:
+        candidates = await self._invite_candidates(viewer_id, seed)
+        if not candidates:
+            return entries
+        slots = [position for position in INVITE_AFTER if position <= len(entries)]
+        if not has_more and len(entries) not in slots:
+            slots.append(len(entries))
+
+        result: list[FeedEntry] = []
+        for position, entry in enumerate(entries, start=1):
+            result.append(entry)
+            if position in slots:
+                index = page * len(INVITE_AFTER) + slots.index(position)
+                game, count = candidates[index % len(candidates)]
+                result.append(FeedEntry(game=game, review_count=count))
+        return result
+
+    async def _invite_candidates(self, viewer_id: uuid.UUID, seed: int) -> list[tuple[Game, int]]:
+        """Jogos sem nenhum comentário primeiro; cada grupo embaralhado com a semente."""
+        games = await self._games.list_unreviewed(viewer_id)
+        empty = [item for item in games if item[1] == 0]
+        commented = [item for item in games if item[1] > 0]
+        shuffler = random.Random(seed)
+        shuffler.shuffle(empty)
+        shuffler.shuffle(commented)
+        return empty + commented

@@ -112,6 +112,10 @@ export type Review = {
   pinned: boolean;
   gameTitle: string | null;
   gameCover: string | null;
+  avatarUrl: string | null;
+  isSpoiler: boolean; // texto escondido até a pessoa tocar
+  likeCount: number; // curtidas ("útil")
+  likedByMe: boolean;
 };
 
 // ── Formatos de resposta da API ────────────────────────
@@ -186,17 +190,52 @@ export type ApiReview = {
   body: string | null;
   username: string | null;
   display_name: string | null;
+  avatar_url?: string | null; // foto do autor (APIs antigas não mandam)
   is_expert: boolean;
   expertise_area: ExpertArea | null;
   title: string | null;
   pros: string | null;
   cons: string | null;
   pinned: boolean;
+  is_spoiler?: boolean; // APIs antigas não mandam
+  like_count?: number;
+  liked_by_me?: boolean;
   game_title: string | null;
   game_cover_url: string | null;
   created_at: string;
   updated_at: string;
 };
+
+// GET /api/v1/games/{id}/friends: amigos que comentaram ou têm o jogo na lista
+export type ApiGameFriendsSummary = {
+  friends_total: number; // 0 = a pessoa ainda não tem amigos no app
+  friend_count: number;
+  friend_average: number | null; // escala 1–10
+  playing_now: number;
+  friends: { id: string; username: string; display_name: string | null; avatar_url: string | null }[];
+};
+
+// Resposta de GET /api/v1/feed: comentários sorteados e, se pedidos, convites para avaliar
+export type ApiFeedInviteGame = {
+  id: string;
+  title: string;
+  cover_image_url: string | null;
+  review_count: number;
+};
+
+// Nota do jogo na escala 1–10 da API (usuários e especialistas separados, como na página do jogo)
+export type ApiFeedGameRating = {
+  user_average: number | null;
+  user_count: number;
+  expert_average: number | null;
+  expert_count: number;
+};
+
+export type ApiFeedItem =
+  | { kind: "review"; review: ApiReview; game?: null; game_rating?: ApiFeedGameRating | null }
+  | { kind: "invite"; game: ApiFeedInviteGame; review?: null; game_rating?: ApiFeedGameRating | null };
+
+export type ApiFeedPage = { items: ApiFeedItem[]; has_more: boolean };
 
 // TEXTO EDITÁVEL — motivos de denúncia de comentário (value = valor da API).
 export type ReportReason = "ofensivo" | "spam" | "spoiler" | "outro";
@@ -351,8 +390,17 @@ export function mapApiReview(r: ApiReview): Review {
     pinned: r.pinned,
     gameTitle: r.game_title,
     gameCover: r.game_cover_url,
+    avatarUrl: r.avatar_url ?? null,
+    isSpoiler: r.is_spoiler ?? false,
+    likeCount: r.like_count ?? 0,
+    likedByMe: r.liked_by_me ?? false,
   };
 }
+
+// Tamanho mínimo do texto de um comentário (página do jogo e Feed)
+export const MIN_COMMENT_LENGTH = 10;
+// Limite do texto na API (ReviewCreate.body, max_length=5000)
+export const MAX_COMMENT_LENGTH = 5000;
 
 // estrelas (1–5) → escala do backend (1–10)
 export function starsToApiRating(stars: number): number {

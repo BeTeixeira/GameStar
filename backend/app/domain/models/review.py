@@ -26,9 +26,7 @@ class Review(Base):
         CheckConstraint("rating >= 1 AND rating <= 10", name="ck_rating_range"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -42,6 +40,10 @@ class Review(Base):
     pros: Mapped[str | None] = mapped_column(String(500), nullable=True)
     cons: Mapped[str | None] = mapped_column(String(500), nullable=True)
     pinned: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    # Spoiler: o app esconde o texto até a pessoa tocar para ver (nota e autor ficam visíveis)
+    is_spoiler: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(

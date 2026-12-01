@@ -2,12 +2,18 @@ import uuid
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.domain.interfaces.review_repository import AbstractReviewRepository
+from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
+from app.domain.interfaces.review_repository import (
+    AbstractReviewRepository,
+    ReviewLikes,
+    ReviewSort,
+)
 from app.domain.models.review import Review
 from app.domain.models.user import User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.services.notification_service import NotificationService
+from app.services.game_friends_service import accepted_friends
 from app.services.review_removal import ensure_can_remove, notify_review_removed
 
 logger = logging.getLogger(__name__)
@@ -23,8 +29,10 @@ class ReviewService:
         repository: AbstractReviewRepository,
         notifications: NotificationService,
         moderation_hook: ModerationHook | None = None,
+        friendships: AbstractFriendshipRepository | None = None,
     ) -> None:
         self._repo = repository
+        self._friendships = friendships
         self._notifications = notifications
         self._moderation_hook = moderation_hook
 
@@ -35,9 +43,36 @@ class ReviewService:
         return review
 
     async def list_by_game(
-        self, game_id: uuid.UUID, *, skip: int = 0, limit: int = 20
+        self,
+        game_id: uuid.UUID,
+        *,
+        skip: int = 0,
+        limit: int = 20,
+        sort: ReviewSort = "recent",
+        friends_of: uuid.UUID | None = None,
     ) -> list[Review]:
-        return await self._repo.list_by_game(game_id, skip=skip, limit=limit)
+        """friends_of: só comentários dos amigos dessa pessoa (aba Amigos da página do jogo)."""
+        author_ids = None
+        if friends_of is not None and self._friendships is not None:
+            author_ids = [f.id for f in await accepted_friends(self._friendships, friends_of)]
+            if not author_ids:
+                return []
+        return await self._repo.list_by_game(
+            game_id, skip=skip, limit=limit, sort=sort, author_ids=author_ids
+        )
+
+    async def like_stats(self, reviews: list[Review], viewer_id: uuid.UUID | None) -> ReviewLikes:
+        return await self._repo.like_stats([r.id for r in reviews], viewer_id)
+
+    async def like(self, review_id: uuid.UUID, user: User) -> None:
+        review = await self.get_review(review_id)
+        if review.user_id == user.id:
+            raise BadRequestError("You cannot like your own review.")
+        await self._repo.add_like(review_id, user.id)
+
+    async def unlike(self, review_id: uuid.UUID, user: User) -> None:
+        await self.get_review(review_id)
+        await self._repo.remove_like(review_id, user.id)
 
     async def list_by_user(
         self, user_id: uuid.UUID, *, skip: int = 0, limit: int = 20
@@ -66,9 +101,7 @@ class ReviewService:
         logger.info("Review created: id=%s user=%s game=%s", review.id, author.id, data.game_id)
         return review
 
-    async def update_review(
-        self, review_id: uuid.UUID, author: User, data: ReviewUpdate
-    ) -> Review:
+    async def update_review(self, review_id: uuid.UUID, author: User, data: ReviewUpdate) -> Review:
         self._ensure_not_muted(author)
         review = await self.get_review(review_id)
         if review.user_id != author.id:

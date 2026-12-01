@@ -14,6 +14,7 @@ class ReviewCreate(BaseModel):
     pros: str | None = Field(None, max_length=500)
     cons: str | None = Field(None, max_length=500)
     pinned: bool = False
+    is_spoiler: bool = False
 
 
 class ReviewUpdate(BaseModel):
@@ -23,6 +24,7 @@ class ReviewUpdate(BaseModel):
     pros: str | None = Field(None, max_length=500)
     cons: str | None = Field(None, max_length=500)
     pinned: bool | None = None
+    is_spoiler: bool | None = None
 
 
 class ReviewResponse(BaseModel):
@@ -37,9 +39,14 @@ class ReviewResponse(BaseModel):
     pros: str | None = None
     cons: str | None = None
     pinned: bool = False
+    is_spoiler: bool = False
+    # Curtidas ("útil"): total e se quem está vendo já curtiu (False sem login)
+    like_count: int = 0
+    liked_by_me: bool = False
     game_title: str | None = None
     game_cover_url: str | None = None
     username: str | None = None
+    avatar_url: str | None = None
     # Autor: conta especialista ganha selo e entra na "Nota especialista" do jogo
     display_name: str | None = None
     is_expert: bool = False

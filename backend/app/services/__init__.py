@@ -1,8 +1,10 @@
 from app.services.admin_service import AdminService
 from app.services.badge_service import BadgeService
 from app.services.expert_request_service import ExpertRequestService
+from app.services.feed_service import FeedService
 from app.services.follow_service import FollowService
 from app.services.friendship_service import FriendshipService
+from app.services.game_friends_service import GameFriendsService
 from app.services.game_service import GameService
 from app.services.library_service import LibraryService
 from app.services.notification_service import NotificationService
@@ -24,4 +26,6 @@ __all__ = [
     "AdminService",
     "BadgeService",
     "SteamImportService",
+    "FeedService",
+    "GameFriendsService",
 ]

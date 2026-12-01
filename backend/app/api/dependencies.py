@@ -28,8 +28,10 @@ from app.services import (
     AdminService,
     BadgeService,
     ExpertRequestService,
+    FeedService,
     FollowService,
     FriendshipService,
+    GameFriendsService,
     GameService,
     LibraryService,
     ModerationService,
@@ -40,6 +42,8 @@ from app.services import (
 )
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
+# Para rotas abertas que mudam a resposta quando há login (ex.: "você curtiu")
+oauth2_optional = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
 
 DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 
@@ -60,6 +64,10 @@ def get_steam_import_service(
     session: DbSession, store: Annotated[AbstractSteamStore, Depends(get_steam_store)]
 ) -> SteamImportService:
     return SteamImportService(store, GameRepository(session))
+
+
+def get_feed_service(session: DbSession) -> FeedService:
+    return FeedService(ReviewRepository(session), GameRepository(session))
 
 
 def get_library_service(session: DbSession) -> LibraryService:
@@ -105,7 +113,16 @@ def get_review_service(
     session: DbSession, notifications: NotificationServiceDep, moderation: ModerationServiceDep
 ) -> ReviewService:
     return ReviewService(
-        ReviewRepository(session), notifications, moderation_hook=moderation.on_review_removed
+        ReviewRepository(session),
+        notifications,
+        moderation_hook=moderation.on_review_removed,
+        friendships=FriendshipRepository(session),
+    )
+
+
+def get_game_friends_service(session: DbSession) -> GameFriendsService:
+    return GameFriendsService(
+        FriendshipRepository(session), ReviewRepository(session), LibraryRepository(session)
     )
 
 
@@ -124,8 +141,10 @@ def get_admin_service(session: DbSession) -> AdminService:
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 ExpertRequestServiceDep = Annotated[ExpertRequestService, Depends(get_expert_request_service)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+GameFriendsServiceDep = Annotated[GameFriendsService, Depends(get_game_friends_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
+FeedServiceDep = Annotated[FeedService, Depends(get_feed_service)]
 SteamImportServiceDep = Annotated[SteamImportService, Depends(get_steam_import_service)]
 LibraryServiceDep = Annotated[LibraryService, Depends(get_library_service)]
 BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]
@@ -154,6 +173,21 @@ async def get_current_user(
     if not user or not user.is_active:
         raise credentials_exc
     return user
+
+
+async def get_optional_user(
+    token: Annotated[str | None, Depends(oauth2_optional)],
+    user_service: UserServiceDep,
+) -> User | None:
+    """Usuário logado, ou None sem token (token inválido também conta como visitante)."""
+    if not token:
+        return None
+    try:
+        user_id = decode_access_token(token).get("sub", "")
+        user = await user_service.get_user_or_none(uuid.UUID(user_id)) if user_id else None
+    except ValueError:
+        return None
+    return user if user and user.is_active else None
 
 
 async def get_current_user_id(
@@ -192,5 +226,6 @@ async def get_current_moderator_user(
 
 CurrentUser = Annotated[str, Depends(get_current_user_id)]
 CurrentUserFull = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 AdminUser = Annotated[User, Depends(get_current_admin_user)]
 ModeratorUser = Annotated[User, Depends(get_current_moderator_user)]

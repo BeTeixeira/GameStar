@@ -12,6 +12,12 @@ class AbstractLibraryRepository(ABC):
     async def list_by_user(self, user_id: uuid.UUID) -> list[LibraryEntry]: ...
 
     @abstractmethod
+    async def list_for_game(
+        self, game_id: uuid.UUID, user_ids: list[uuid.UUID]
+    ) -> list[LibraryEntry]:
+        """Entradas deste jogo na lista dessas pessoas."""
+
+    @abstractmethod
     async def create(
         self, user_id: uuid.UUID, game_id: uuid.UUID, status: LibraryStatus
     ) -> LibraryEntry: ...
