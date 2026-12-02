@@ -90,7 +90,7 @@ try {
     Pop-Location
 }
 
-Write-Step "App: checagem de TypeScript"
+Write-Step "App: checagem de TypeScript e testes (Jest)"
 Push-Location (Join-Path $root "mobile")
 try {
     if (-not (Test-Path "node_modules")) {
@@ -99,6 +99,8 @@ try {
     } else {
         npx tsc --noEmit
         if ($LASTEXITCODE -ne 0) { $failures.Add("tsc") }
+        npx jest --ci
+        if ($LASTEXITCODE -ne 0) { $failures.Add("testes do app") }
     }
 } finally {
     Pop-Location

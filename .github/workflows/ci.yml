@@ -71,7 +71,7 @@ jobs:
         run: python -m mypy app main.py
 
   mobile:
-    name: App (TypeScript)
+    name: App (TypeScript e testes)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -91,3 +91,6 @@ jobs:
 
       - name: Checagem de TypeScript
         run: npx tsc --noEmit
+
+      - name: Testes (Jest)
+        run: npx jest --ci
