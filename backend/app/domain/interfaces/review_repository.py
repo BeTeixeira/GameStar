@@ -28,6 +28,18 @@ class ReviewLikes:
     liked: set[uuid.UUID] = field(default_factory=set)
 
 
+@dataclass(frozen=True)
+class CommentAudience:
+    """Quem está lendo uma lista de comentários (página do jogo, feed).
+
+    Comentários de perfis privados com "esconder nos jogos" só aparecem para
+    allowed_authors (o próprio leitor e os amigos dele) ou para quem modera (sees_all).
+    O padrão (ninguém) é o visitante sem login."""
+
+    sees_all: bool = False
+    allowed_authors: frozenset[uuid.UUID] = frozenset()
+
+
 class AbstractReviewRepository(ABC):
     @abstractmethod
     async def get_by_id(self, review_id: uuid.UUID) -> Review | None: ...
@@ -41,9 +53,15 @@ class AbstractReviewRepository(ABC):
         limit: int = 20,
         sort: ReviewSort = "recent",
         author_ids: list[uuid.UUID] | None = None,
+        audience: CommentAudience | None = None,
     ) -> list[Review]:
         """recent = mais novos primeiro; useful = mais curtidos (empate: mais novos).
-        author_ids limita aos comentários dessas pessoas (aba Amigos)."""
+        author_ids limita aos comentários dessas pessoas (aba Amigos).
+        audience esconde os comentários que o leitor não pode ver (None = sem filtro)."""
+
+    @abstractmethod
+    async def ratings_by_game(self, game_id: uuid.UUID) -> list[tuple[int, bool]]:
+        """(nota, é especialista) de todas as avaliações do jogo, inclusive as escondidas."""
 
     @abstractmethod
     async def like_stats(
@@ -75,8 +93,11 @@ class AbstractReviewRepository(ABC):
         """Comentários mais novos primeiro, filtrados por texto, autor ou jogo."""
 
     @abstractmethod
-    async def list_feed_ids(self, exclude_user_id: uuid.UUID) -> list[uuid.UUID]:
-        """Ids dos comentários com texto, de contas ativas e de outros usuários, por id."""
+    async def list_feed_ids(
+        self, exclude_user_id: uuid.UUID, audience: CommentAudience | None = None
+    ) -> list[uuid.UUID]:
+        """Ids dos comentários com texto, de contas ativas e de outros usuários, por id.
+        audience esconde os comentários que o leitor não pode ver (None = sem filtro)."""
 
     @abstractmethod
     async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:

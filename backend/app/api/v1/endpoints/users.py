@@ -86,13 +86,18 @@ async def list_my_following(
 @router.get("/me/followers", response_model=list[PublicProfile])
 async def list_my_followers(
     service: FollowServiceDep,
+    users: UserServiceDep,
     current_user: CurrentUserFull,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ) -> list[PublicProfile]:
     """Quem segue a conta especialista logada (mais recentes primeiro, sem e-mail)."""
     followers = await service.list_followers(current_user, skip=skip, limit=limit)
-    return [PublicProfile.for_viewer(u, current_user) for u in followers]
+    hidden = await users.hidden_content_ids(current_user, followers)
+    return [
+        PublicProfile.for_viewer(u, current_user, hide_private_content=u.id in hidden)
+        for u in followers
+    ]
 
 
 async def _read_upload(file: UploadFile) -> bytes:
@@ -143,7 +148,8 @@ async def get_public_profile(
 ) -> PublicProfile:
     """Perfil público (sem e-mail). Campos de moderação só aparecem para moderador/admin."""
     user = await service.get_public_profile(current_user, user_id)
-    return PublicProfile.for_viewer(user, current_user)
+    hidden = await service.is_content_hidden(current_user, user)
+    return PublicProfile.for_viewer(user, current_user, hide_private_content=hidden)
 
 
 @router.get("/{user_id}", response_model=UserResponse)

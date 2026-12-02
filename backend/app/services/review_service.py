@@ -14,6 +14,7 @@ from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.services.notification_service import NotificationService
 from app.services.game_friends_service import accepted_friends
+from app.services.profile_privacy import can_view_game_comment, comment_audience
 from app.services.review_removal import ensure_can_remove, notify_review_removed
 
 logger = logging.getLogger(__name__)
@@ -50,16 +51,34 @@ class ReviewService:
         limit: int = 20,
         sort: ReviewSort = "recent",
         friends_of: uuid.UUID | None = None,
+        viewer: User | None = None,
     ) -> list[Review]:
-        """friends_of: só comentários dos amigos dessa pessoa (aba Amigos da página do jogo)."""
+        """friends_of: só comentários dos amigos dessa pessoa (aba Amigos da página do jogo).
+        viewer: quem está lendo (None = visitante); some o que ele não pode ver."""
         author_ids = None
-        if friends_of is not None and self._friendships is not None:
-            author_ids = [f.id for f in await accepted_friends(self._friendships, friends_of)]
-            if not author_ids:
-                return []
+        audience = None
+        if self._friendships is not None:
+            if friends_of is not None:
+                author_ids = [f.id for f in await accepted_friends(self._friendships, friends_of)]
+                if not author_ids:
+                    return []
+            audience = await comment_audience(self._friendships, viewer)
         return await self._repo.list_by_game(
-            game_id, skip=skip, limit=limit, sort=sort, author_ids=author_ids
+            game_id, skip=skip, limit=limit, sort=sort, author_ids=author_ids, audience=audience
         )
+
+    async def get_visible_review(self, review_id: uuid.UUID, viewer: User | None) -> Review:
+        """Link direto para um comentário: escondido = 404, como se não existisse."""
+        review = await self.get_review(review_id)
+        if self._friendships is not None and not await can_view_game_comment(
+            self._friendships, review.user, viewer
+        ):
+            raise NotFoundError("Review", review_id)
+        return review
+
+    async def ratings_by_game(self, game_id: uuid.UUID) -> list[tuple[int, bool]]:
+        """Todas as notas do jogo (escondidas também), sem dizer de quem são."""
+        return await self._repo.ratings_by_game(game_id)
 
     async def like_stats(self, reviews: list[Review], viewer_id: uuid.UUID | None) -> ReviewLikes:
         return await self._repo.like_stats([r.id for r in reviews], viewer_id)

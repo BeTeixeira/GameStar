@@ -33,6 +33,7 @@ class UserUpdate(BaseModel):
     notify_comments: bool | None = None
     notify_recommendations: bool | None = None
     private_profile: bool | None = None
+    hide_game_comments: bool | None = None
     # Só conta especialista (o service recusa para conta normal)
     company: str | None = Field(None, max_length=80)
     expertise_area: ExpertArea | None = None
@@ -126,15 +127,23 @@ class PublicProfile(BaseModel):
     is_active: bool | None = None
     is_muted: bool | None = None
     deactivated_by_role: str | None = None
+    # True = perfil privado e quem vê não é amigo: bio e comentários do perfil escondidos
+    content_hidden: bool = False
 
     @classmethod
-    def for_viewer(cls, user: User, viewer: User) -> "PublicProfile":
-        """Monta o perfil e apaga os campos de moderação se quem vê não modera."""
+    def for_viewer(
+        cls, user: User, viewer: User, *, hide_private_content: bool = False
+    ) -> "PublicProfile":
+        """Monta o perfil e apaga os campos de moderação se quem vê não modera.
+        hide_private_content vem do UserService (perfil privado visto por quem não é amigo)."""
         profile = cls.model_validate(user)
         if not viewer.can_moderate:
             profile.is_active = None
             profile.is_muted = None
             profile.deactivated_by_role = None
+        if hide_private_content:
+            profile.bio = None
+            profile.content_hidden = True
         return profile
 
 
@@ -144,3 +153,4 @@ class UserMeResponse(UserResponse):
     notify_friend_requests: bool = True
     notify_comments: bool = True
     notify_recommendations: bool = False
+    hide_game_comments: bool = False

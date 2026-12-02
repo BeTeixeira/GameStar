@@ -1,8 +1,6 @@
-import uuid
-
 from fastapi import APIRouter, Query
 
-from app.api.dependencies import CurrentUser, FeedServiceDep
+from app.api.dependencies import CurrentUserFull, FeedServiceDep
 from app.api.v1.endpoints.reviews import to_review_response
 from app.domain.interfaces.review_repository import GameRatingSummary
 from app.domain.schemas.feed import FeedGameRating, FeedInviteGame, FeedItem, FeedPage
@@ -18,14 +16,12 @@ def _rating(summary: GameRatingSummary | None) -> FeedGameRating | None:
 @router.get("", response_model=FeedPage)
 async def get_feed(
     service: FeedServiceDep,
-    current_user_id: CurrentUser,
+    current_user: CurrentUserFull,
     seed: int = Query(..., ge=0, description="Número aleatório escolhido pelo app na sessão"),
     page: int = Query(0, ge=0),
     invites: bool = Query(True, description="Intercala convites para avaliar jogos"),
 ) -> FeedPage:
-    result = await service.get_page(
-        uuid.UUID(current_user_id), seed=seed, page=page, invites=invites
-    )
+    result = await service.get_page(current_user, seed=seed, page=page, invites=invites)
     items = [
         FeedItem(
             kind="review",

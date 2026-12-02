@@ -82,6 +82,11 @@ class User(Base):
     private_profile: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Só vale com private_profile: esconde os comentários nas páginas de jogos e no feed
+    # de quem não é amigo (a nota continua contando na média do jogo)
+    hide_game_comments: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     is_muted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
@@ -108,6 +113,15 @@ class User(Base):
     @property
     def can_moderate(self) -> bool:
         return self.role in (UserRole.moderator, UserRole.admin)
+
+    @property
+    def hides_profile_content(self) -> bool:
+        """Perfil privado de verdade: conta especialista é sempre pública."""
+        return self.private_profile and not self.is_expert
+
+    @property
+    def hides_game_comments(self) -> bool:
+        return self.hides_profile_content and self.hide_game_comments
 
     reviews: Mapped[list["Review"]] = relationship(  # noqa: F821
         "Review", back_populates="user", cascade="all, delete-orphan"

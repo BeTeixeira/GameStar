@@ -2,21 +2,32 @@ import logging
 import uuid
 
 from app.core.security import hash_password, verify_password
+from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
 from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
 from app.domain.schemas.user import AccountTypeUpdate, UserCreate, UserUpdate
-from app.infrastructure.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.infrastructure.exceptions import (
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+)
 from app.infrastructure.storage import ImageKind, ImageStorage, default_image_storage
+from app.services.profile_privacy import can_view_profile_content, hidden_profile_ids
 
 logger = logging.getLogger(__name__)
 
 
 class UserService:
     def __init__(
-        self, repository: AbstractUserRepository, storage: ImageStorage | None = None
+        self,
+        repository: AbstractUserRepository,
+        storage: ImageStorage | None = None,
+        friendships: AbstractFriendshipRepository | None = None,
     ) -> None:
         self._repo = repository
         self._storage = storage or default_image_storage()
+        self._friendships = friendships
 
     async def get_user_or_none(self, user_id: uuid.UUID) -> User | None:
         return await self._repo.get_by_id(user_id)
@@ -46,6 +57,26 @@ class UserService:
         if not user.is_active and not viewer.can_moderate:
             raise NotFoundError("User", user_id)
         return user
+
+    async def is_content_hidden(self, viewer: User, user: User) -> bool:
+        """Perfil privado visto por quem não é amigo: bio e comentários do perfil escondidos."""
+        if self._friendships is None:
+            return False
+        return not await can_view_profile_content(self._friendships, user, viewer)
+
+    async def hidden_content_ids(self, viewer: User, users: list[User]) -> set[uuid.UUID]:
+        """Dos perfis de uma lista, quais aparecem sem bio para `viewer`."""
+        if self._friendships is None:
+            return set()
+        return await hidden_profile_ids(self._friendships, users, viewer)
+
+    async def ensure_can_view_content(self, viewer: User | None, user_id: uuid.UUID) -> None:
+        """Comentários do perfil: 403 se o perfil é privado e quem pede não é amigo."""
+        user = await self.get_user(user_id)
+        if self._friendships is not None and not await can_view_profile_content(
+            self._friendships, user, viewer
+        ):
+            raise ForbiddenError("This profile is private.")
 
     async def _check_unique(self, user: User, data: UserUpdate) -> None:
         if data.email and data.email != user.email and await self._repo.get_by_email(data.email):

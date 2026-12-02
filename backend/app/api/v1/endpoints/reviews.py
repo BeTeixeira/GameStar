@@ -8,11 +8,17 @@ from app.api.dependencies import (
     ModerationServiceDep,
     OptionalUser,
     ReviewServiceDep,
+    UserServiceDep,
 )
 from app.domain.interfaces.review_repository import ReviewLikes
 from app.domain.models.review import Review
 from app.domain.schemas.moderation import ReportCreate
-from app.domain.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
+from app.domain.schemas.review import (
+    GameRatingItem,
+    ReviewCreate,
+    ReviewResponse,
+    ReviewUpdate,
+)
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -64,17 +70,29 @@ async def list_reviews_by_game(
         limit=limit,
         sort=sort,
         friends_of=viewer.id if friends_only and viewer else None,
+        viewer=viewer,
     )
     return await _with_likes(service, reviews, viewer)
+
+
+@router.get("/game/{game_id}/ratings", response_model=list[GameRatingItem])
+async def list_game_ratings(game_id: uuid.UUID, service: ReviewServiceDep) -> list[GameRatingItem]:
+    """Todas as notas do jogo, para a média e a distribuição de estrelas."""
+    ratings = await service.ratings_by_game(game_id)
+    return [GameRatingItem(rating=rating, is_expert=is_expert) for rating, is_expert in ratings]
 
 
 @router.get("/user/{user_id}", response_model=list[ReviewResponse])
 async def list_reviews_by_user(
     user_id: uuid.UUID,
     service: ReviewServiceDep,
+    users: UserServiceDep,
+    viewer: OptionalUser,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ) -> list[ReviewResponse]:
+    """Comentários do perfil. Perfil privado: 403 para quem não é amigo."""
+    await users.ensure_can_view_content(viewer, user_id)
     reviews = await service.list_by_user(user_id, skip=skip, limit=limit)
     return [to_review_response(r) for r in reviews]
 
@@ -92,7 +110,7 @@ async def get_review(
     review_id: uuid.UUID, service: ReviewServiceDep, viewer: OptionalUser
 ) -> ReviewResponse:
     try:
-        review = await service.get_review(review_id)
+        review = await service.get_visible_review(review_id, viewer)
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     [response] = await _with_likes(service, [review], viewer)

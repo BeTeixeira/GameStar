@@ -2,10 +2,13 @@ import random
 import uuid
 from dataclasses import dataclass
 
+from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
 from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
 from app.domain.models.game import Game
 from app.domain.models.review import Review
+from app.domain.models.user import User
+from app.services.profile_privacy import comment_audience
 
 FEED_PAGE_SIZE = 10
 # Convite para avaliar entra depois destes comentários da página (posição 1..10)
@@ -33,14 +36,21 @@ class FeedService:
     Quando a recomendação existir, ela substitui o sorteio aqui, na mesma rota.
     """
 
-    def __init__(self, reviews: AbstractReviewRepository, games: AbstractGameRepository) -> None:
+    def __init__(
+        self,
+        reviews: AbstractReviewRepository,
+        games: AbstractGameRepository,
+        friendships: AbstractFriendshipRepository,
+    ) -> None:
         self._reviews = reviews
         self._games = games
+        self._friendships = friendships
 
-    async def get_page(
-        self, viewer_id: uuid.UUID, *, seed: int, page: int, invites: bool
-    ) -> FeedResult:
-        ids = await self._reviews.list_feed_ids(viewer_id)
+    async def get_page(self, viewer: User, *, seed: int, page: int, invites: bool) -> FeedResult:
+        viewer_id = viewer.id
+        # comentários escondidos (perfil privado) só aparecem para amigos e moderação
+        audience = await comment_audience(self._friendships, viewer)
+        ids = await self._reviews.list_feed_ids(viewer_id, audience)
         random.Random(seed).shuffle(ids)
         start = page * FEED_PAGE_SIZE
         page_ids = ids[start : start + FEED_PAGE_SIZE]

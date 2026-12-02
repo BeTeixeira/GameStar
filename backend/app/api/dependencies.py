@@ -49,7 +49,7 @@ DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 
 
 def get_user_service(session: DbSession) -> UserService:
-    return UserService(UserRepository(session))
+    return UserService(UserRepository(session), friendships=FriendshipRepository(session))
 
 
 def get_game_service(session: DbSession) -> GameService:
@@ -67,7 +67,9 @@ def get_steam_import_service(
 
 
 def get_feed_service(session: DbSession) -> FeedService:
-    return FeedService(ReviewRepository(session), GameRepository(session))
+    return FeedService(
+        ReviewRepository(session), GameRepository(session), FriendshipRepository(session)
+    )
 
 
 def get_library_service(session: DbSession) -> LibraryService:
