@@ -47,6 +47,17 @@ python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 
+[tool.coverage.run]
+# main.py tem os handlers de erro e o /health/db: entra na medição junto com app/
+source = ["app", "main"]
+# o SQLAlchemy assíncrono roda o código do banco em greenlets: sem isso a cobertura
+# não enxerga essas linhas e mostra um número bem menor que o real
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
