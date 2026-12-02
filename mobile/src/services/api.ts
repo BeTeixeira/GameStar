@@ -57,7 +57,20 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   _onUnauthorized = handler;
 }
 
+// Enquanto a senha é trocada, a API passa a recusar o token antigo antes de o app
+// receber o novo: um 401 de outra chamada nesse meio-tempo não pode deslogar.
+let _rotatingToken = false;
+export async function whileRotatingToken<T>(task: () => Promise<T>): Promise<T> {
+  _rotatingToken = true;
+  try {
+    return await task();
+  } finally {
+    _rotatingToken = false;
+  }
+}
+
 function handleUnauthorized(status: number, sentToken: string | null): void {
+  if (_rotatingToken) return;
   // Só desloga se o 401 veio do token atual (evita deslogar por uma resposta atrasada de outra sessão)
   if (status === 401 && sentToken && sentToken === _token) _onUnauthorized?.();
 }

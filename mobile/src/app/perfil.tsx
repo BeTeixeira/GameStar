@@ -27,6 +27,7 @@ import SelectField from "../components/SelectField";
 import ConfirmModal from "../components/ConfirmModal";
 import BadgeSlots from "../components/BadgeSlots";
 import { MAX_SLOTS, useBadges } from "../context/BadgesContext";
+import { showNotice } from "../utils/confirm";
 
 // Tela de perfil — rota "/perfil". Cabeçalho (fundo, foto, estatísticas) +
 // edição da conta. Tudo é salvo na API em /api/v1/users/me.
@@ -43,6 +44,8 @@ function friendlyError(e: any): string {
   if (msg.startsWith("Email")) return "Esse e-mail já está em uso.";
   if (msg.startsWith("Username")) return "Esse nome de usuário já está em uso.";
   if (msg === "Current password is incorrect.") return "Senha atual incorreta.";
+  if (msg === "Current password is required to change the email.")
+    return "Informe sua senha atual para trocar o e-mail.";
   if (msg === "New password must be different from the current one.")
     return "A nova senha deve ser diferente da atual.";
   if (msg === "Password is incorrect.") return "Senha incorreta.";
@@ -106,7 +109,9 @@ export default function Perfil() {
   // Conta especialista: empresa e área de atuação
   const [company, setCompany] = useState(user?.company ?? "");
   const [expertiseArea, setExpertiseArea] = useState<ExpertArea | null>(user?.expertiseArea ?? null);
-  const [profileErrors, setProfileErrors] = useState<{ username?: string; email?: string }>({});
+  const [profileErrors, setProfileErrors] = useState<{ username?: string; email?: string; emailPassword?: string }>({});
+  // Trocar o e-mail pede a senha atual (a API confere)
+  const [emailPassword, setEmailPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ text: string; ok: boolean } | null>(null);
   // Os switches de privacidade salvam na hora (sem esperar "Salvar alterações")
@@ -202,6 +207,8 @@ export default function Perfil() {
     if (cleanUsername.length < 3 || /\s/.test(cleanUsername))
       errors.username = "Use pelo menos 3 caracteres, sem espaços.";
     if (!EMAIL_REGEX.test(email.trim())) errors.email = "Informe um e-mail válido.";
+    const emailChanged = email.trim() !== user?.email;
+    if (emailChanged && !emailPassword) errors.emailPassword = "Informe sua senha atual para trocar o e-mail.";
     setProfileErrors(errors);
     setSaveMessage(null);
     if (Object.keys(errors).length > 0) return;
@@ -212,6 +219,7 @@ export default function Perfil() {
         display_name: displayName,
         username: cleanUsername,
         email: email.trim(),
+        ...(emailChanged ? { current_password: emailPassword } : {}),
         bio,
         notify_friend_requests: notifyFriendRequests,
         notify_comments: notifyComments,
@@ -222,10 +230,12 @@ export default function Perfil() {
         ...(isExpert ? { company: company.trim() } : {}),
         ...(isExpert && expertiseArea ? { expertise_area: expertiseArea } : {}),
       });
+      setEmailPassword("");
       setSaveMessage({ ok: true, text: "Alterações salvas." });
     } catch (e) {
       const text = friendlyError(e);
       if (text.includes("nome de usuário")) setProfileErrors({ username: text });
+      else if (text.includes("senha atual")) setProfileErrors({ emailPassword: text });
       else if (text.includes("e-mail")) setProfileErrors({ email: text });
       setSaveMessage({ ok: false, text });
     } finally {
@@ -253,6 +263,8 @@ export default function Perfil() {
       setNewPassword("");
       setConfirmPassword("");
       setPasswordMessage("Senha alterada com sucesso.");
+      // TEXTO EDITÁVEL
+      showNotice("Senha alterada com sucesso", "Os outros aparelhos conectados à sua conta foram desconectados.");
     } catch (e) {
       const text = friendlyError(e);
       if (text === "Senha atual incorreta.") setPasswordErrors({ current: text });
@@ -448,6 +460,19 @@ export default function Perfil() {
             keyboardType="email-address"
             placeholder="voce@email.com"
           />
+          {/* Só aparece quando o e-mail foi alterado: a API pede a senha atual */}
+          {email.trim() !== user.email && (
+            <ProfileField
+              label="Senha atual"
+              value={emailPassword}
+              onChangeText={setEmailPassword}
+              error={profileErrors.emailPassword}
+              isPassword
+              // TEXTO EDITÁVEL
+              helper="Para trocar o e-mail, confirme sua senha."
+              placeholder="Sua senha"
+            />
+          )}
           {/* CONTA ESPECIALISTA — empresa e área de atuação (opções da caixa em EXPERT_AREAS, src/types) */}
           {isExpert && (
             <>

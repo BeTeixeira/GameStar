@@ -6,6 +6,7 @@ import {
   setAuthToken,
   setUnauthorizedHandler,
   uploadFile,
+  whileRotatingToken,
 } from "../services/api";
 import { shouldClearSession } from "../services/apiErrors";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "../services/session";
@@ -22,6 +23,8 @@ export type ProfileUpdate = Partial<{
   notify_recommendations: boolean;
   private_profile: boolean;
   hide_game_comments: boolean;
+  // Só para trocar o próprio e-mail: a API pede a senha atual
+  current_password: string;
   // Só conta especialista (a API recusa para conta normal)
   company: string;
   expertise_area: ExpertArea;
@@ -156,10 +159,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applyMe]
   );
 
+  // A API desconecta os outros aparelhos e devolve um token novo para este, que fica
+  // logado. API antiga (204, sem token): o token atual continua valendo.
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    await api.post("/api/v1/users/me/password", {
-      current_password: currentPassword,
-      new_password: newPassword,
+    await whileRotatingToken(async () => {
+      const res = await api.post<{ access_token?: string } | undefined>("/api/v1/users/me/password", {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      if (res?.access_token) {
+        setAuthToken(res.access_token);
+        await saveSessionToken(res.access_token);
+      }
     });
   }, []);
 
