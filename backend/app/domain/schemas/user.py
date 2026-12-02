@@ -4,7 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.core.security import MAX_PASSWORD_BYTES
 from app.domain.models.user import AccountType, ExpertArea, User, UserRole
+
+
+def _password_fits_bcrypt(value: str) -> str:
+    if len(value.encode()) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_BYTES} bytes.")
+    return value
 
 
 def _blank_to_none(value: object) -> object:
@@ -22,6 +29,8 @@ class UserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     email: EmailStr
     password: str = Field(..., min_length=8)
+
+    _password_limit = field_validator("password")(_password_fits_bcrypt)
 
 
 class UserUpdate(BaseModel):
@@ -74,6 +83,8 @@ class RoleUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(..., min_length=8)
+
+    _password_limit = field_validator("new_password")(_password_fits_bcrypt)
 
 
 class AccountDelete(BaseModel):

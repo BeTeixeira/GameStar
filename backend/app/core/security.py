@@ -7,11 +7,18 @@ from jose import JWTError, jwt
 from app.core.config import settings
 
 
+# O bcrypt só aceita senhas de até 72 bytes (acento conta 2). Os schemas recusam senha
+# maior no cadastro e na troca; aqui ela só pode ser uma senha errada.
+MAX_PASSWORD_BYTES = 72
+
+
 def hash_password(plain: str) -> str:
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
+    if len(plain.encode()) > MAX_PASSWORD_BYTES:
+        return False
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
