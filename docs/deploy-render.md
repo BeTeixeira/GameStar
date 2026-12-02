@@ -86,3 +86,32 @@ Um serviço ligado o mês todo usa cerca de 744 das 750 horas grátis do Render:
 - Render: 750 h/mês de instância; o serviço pode reiniciar a qualquer momento (nada se perde:
   banco e fotos estão no Supabase).
 - Supabase: 500 MB de banco, 1 GB de fotos, 5 GB de tráfego por mês; pausa após 1 semana sem uso.
+
+## Antes do deploy que padroniza os e-mails (migração `b8c9d0e1f2a3`)
+
+Essa migração passa para minúsculas os e-mails gravados com maiúscula. Ela já guarda o
+e-mail original de cada conta alterada na tabela `backup_users_email_20261202` e o
+"desfazer" (`alembic downgrade a7b8c9d0e1f2`) devolve os originais. Mesmo assim, faça os
+dois passos abaixo no **SQL Editor do Supabase** antes do deploy:
+
+1. **Cópia da tabela de usuários** (fica no próprio banco):
+
+   ```sql
+   CREATE TABLE backup_users_20261202 AS SELECT * FROM users;
+   ```
+
+2. **Contas que só diferem nas maiúsculas** (só leitura, não muda nada):
+
+   ```sql
+   SELECT lower(email) AS email, count(*) AS contas,
+          string_agg(username || ' <' || email || '>', ', ') AS quem
+   FROM users GROUP BY lower(email) HAVING count(*) > 1;
+   ```
+
+   - **Nenhuma linha:** pode fazer o deploy.
+   - **Alguma linha:** a migração não mexe nessas contas (juntar as duas quebraria o
+     índice único). O login continua funcionando para as duas. Decida com o dono qual
+     conta fica antes de apagar ou trocar o e-mail da outra.
+
+Depois de algumas semanas sem problema, as cópias podem ser apagadas:
+`DROP TABLE backup_users_20261202;` (a `backup_users_email_20261202` sai num deploy futuro).

@@ -14,6 +14,11 @@ def _password_fits_bcrypt(value: str) -> str:
     return value
 
 
+def _lowercase_email(value: str | None) -> str | None:
+    """E-mail não diferencia maiúsculas: "Ana@Gmail.com" e "ana@gmail.com" são a mesma conta."""
+    return value.lower() if value else value
+
+
 def _blank_to_none(value: object) -> object:
     """"" ou só espaços = campo vazio (None)."""
     if isinstance(value, str):
@@ -31,6 +36,7 @@ class UserCreate(BaseModel):
     password: str = Field(..., min_length=8)
 
     _password_limit = field_validator("password")(_password_fits_bcrypt)
+    _email_lower = field_validator("email")(_lowercase_email)
 
 
 class UserUpdate(BaseModel):
@@ -53,6 +59,7 @@ class UserUpdate(BaseModel):
     _strip = field_validator("username", "display_name", "bio", "company", mode="before")(
         _blank_to_none
     )
+    _email_lower = field_validator("email")(_lowercase_email)
 
 
 class AccountTypeUpdate(BaseModel):

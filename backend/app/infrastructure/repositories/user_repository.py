@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import and_, false, or_, select
+from sqlalchemy import and_, case, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,7 +37,15 @@ class UserRepository(AbstractUserRepository):
         return result.scalar_one_or_none()
 
     async def get_by_email(self, email: str) -> User | None:
-        result = await self._session.execute(select(User).where(User.email == email))
+        """Sem diferenciar maiúsculas. Contas antigas que só diferem nas maiúsculas
+        (de antes da migração que padronizou os e-mails): vale a escrita exata."""
+        typed = email.strip()
+        result = await self._session.execute(
+            select(User)
+            .where(func.lower(User.email) == typed.lower())
+            .order_by(case((User.email == typed, 0), else_=1), User.created_at)
+            .limit(1)
+        )
         return result.scalar_one_or_none()
 
     async def get_by_username(self, username: str) -> User | None:

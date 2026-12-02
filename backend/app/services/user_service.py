@@ -79,8 +79,10 @@ class UserService:
             raise ForbiddenError("This profile is private.")
 
     async def _check_unique(self, user: User, data: UserUpdate) -> None:
-        if data.email and data.email != user.email and await self._repo.get_by_email(data.email):
-            raise ConflictError(f"Email '{data.email}' is already registered.")
+        if data.email and data.email != user.email.lower():
+            other = await self._repo.get_by_email(data.email)
+            if other is not None and other.id != user.id:
+                raise ConflictError(f"Email '{data.email}' is already registered.")
         if (
             data.username
             and data.username != user.username
@@ -169,7 +171,7 @@ class UserService:
 
     @staticmethod
     def _check_email_change_password(user: User, data: UserUpdate) -> None:
-        if not data.email or data.email == user.email:
+        if not data.email or data.email == user.email.lower():
             return
         if not data.current_password:
             raise BadRequestError("Current password is required to change the email.")
