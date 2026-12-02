@@ -1,0 +1,93 @@
+# Checagem automática a cada push na main (e em PRs, se houver).
+# Não publica nada: só mostra ✅ ou ❌ no commit, para quem for fazer o deploy.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (testes, migrações, cobertura)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      # Postgres vazio e descartável, só para testar as migrações (produção usa Postgres)
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: migrations_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SECRET_KEY: test
+      DATABASE_URL: sqlite+aiosqlite:///:memory:
+      MIGRATIONS_POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/migrations_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.lock.txt
+            backend/requirements-dev.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements-dev.txt
+
+      - name: Testes (inclui migrações em SQLite e Postgres)
+        run: python -m pytest -q -p no:cacheprovider --cov --cov-report=term
+
+      # Só aviso até o lote de limpeza zerar os erros antigos; depois passa a reprovar
+      - name: Ruff (aviso)
+        continue-on-error: true
+        run: python -m ruff check .
+
+      - name: mypy (aviso)
+        continue-on-error: true
+        run: python -m mypy app main.py
+
+  mobile:
+    name: App (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci --no-audit --no-fund
+
+      - name: Checagem de TypeScript
+        run: npx tsc --noEmit
