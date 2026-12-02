@@ -20,7 +20,7 @@ nos comentários, "Nota especialista" separada no jogo e seguidores) · tema cla
 [Releases](https://github.com/BeTeixeira/PythonOpet/releases) — como instalar e
 rodar o backend e conectar o app em [1. Rodando o backend no seu computador](#-1-rodando-o-backend-no-seu-computador-passo-a-passo).
 
-> 🎮 **Modo demonstração:** por padrão, a API roda **sem nenhuma conexão externa** (sem Docker, sem Azure, sem internet), usando um arquivo SQLite local, e o app conversa com essa API na sua rede — ideal para abrir o projeto, mostrar a tela de documentação (`/docs`) e navegar pelo app numa apresentação. A lógica de produção (Azure SQL, GitHub OAuth, deploy) continua no projeto, só comentada/desligada — veja [Modo produção](#-modo-produção-referência).
+> 🎮 **Modo demonstração:** por padrão, a API roda **sem nenhuma conexão externa** (sem Docker, sem Azure, sem internet), usando um arquivo SQLite local, e o app conversa com essa API na sua rede — ideal para abrir o projeto, mostrar a tela de documentação (`/docs`) e navegar pelo app numa apresentação. A lógica de produção (Azure SQL, deploy) continua no projeto, só comentada/desligada — veja [Modo produção](#-modo-produção-referência).
 
 ---
 
@@ -366,13 +366,12 @@ Ficam no arquivo `backend/.env` (criado a partir de `.env.example` na parte A, p
 |---|---|---|
 | `SECRET_KEY` | Assina os tokens JWT | valor de exemplo incluso |
 | `DATABASE_URL` | Conexão com o banco | SQLite local (`./gamestar.db`) |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Login real via GitHub OAuth | vazio (opcional) |
 
 ---
 
 ## 🚀 Modo produção (referência)
 
-O projeto também está preparado para rodar com banco **Azure SQL**, autenticação **GitHub OAuth** real e deploy automático via **GitHub Actions** para um **Azure Web App** (usando Docker). Essa configuração não é necessária para rodar a demonstração local — fica comentada em `backend/.env.example` e descrita em [`backend/README.md`](backend/README.md), caso o projeto precise ser implantado novamente no futuro.
+O projeto também está preparado para rodar com banco **Azure SQL**, deploy automático via **GitHub Actions** para um **Azure Web App** (usando Docker). Essa configuração não é necessária para rodar a demonstração local — fica comentada em `backend/.env.example` e descrita em [`backend/README.md`](backend/README.md), caso o projeto precise ser implantado novamente no futuro.
 
 > ⚠️ O Azure Web App de produção está **fora do ar** (o endereço não resolve
 > mais). Hoje o acesso remoto ao app é feito pelo túnel ngrok — veja

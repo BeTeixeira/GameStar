@@ -4,7 +4,7 @@ from sqlalchemy import and_, case, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
 from app.domain.schemas.user import UserCreate, UserUpdate
@@ -84,7 +84,7 @@ class UserRepository(AbstractUserRepository):
         user = User(
             username=data.username,
             email=data.email,
-            hashed_password=hash_password(data.password),
+            hashed_password=await hash_password_async(data.password),
         )
         # o service já confere duplicados; aqui pega dois envios quase juntos (toque duplo)
         try:
@@ -119,10 +119,6 @@ class UserRepository(AbstractUserRepository):
         await self._session.flush()
         await self._session.refresh(user)
         return user
-
-    async def get_by_github_id(self, github_id: str) -> User | None:
-        result = await self._session.execute(select(User).where(User.github_id == github_id))
-        return result.scalar_one_or_none()
 
     async def delete(self, user: User) -> None:
         await self._session.delete(user)

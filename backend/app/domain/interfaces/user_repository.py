@@ -33,9 +33,6 @@ class AbstractUserRepository(ABC):
     async def update(self, user: User, data: UserUpdate) -> User: ...
 
     @abstractmethod
-    async def get_by_github_id(self, github_id: str) -> User | None: ...
-
-    @abstractmethod
     async def delete(self, user: User) -> None: ...
 
     @abstractmethod
