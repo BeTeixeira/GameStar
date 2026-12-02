@@ -12,11 +12,22 @@ from app.domain.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
 from app.domain.schemas.user import UserCreate, UserMeResponse, UserResponse, UserUpdate
 
 __all__ = [
-    "UserCreate", "UserUpdate", "UserResponse", "UserMeResponse",
-    "GameCreate", "GameUpdate", "GameResponse",
-    "ReviewCreate", "ReviewUpdate", "ReviewResponse",
-    "LibraryEntrySet", "LibraryEntryResponse",
-    "FriendRequestCreate", "FriendRequestResponse", "FriendRequestResult",
-    "FriendResponse", "FriendUser",
+    "UserCreate",
+    "UserUpdate",
+    "UserResponse",
+    "UserMeResponse",
+    "GameCreate",
+    "GameUpdate",
+    "GameResponse",
+    "ReviewCreate",
+    "ReviewUpdate",
+    "ReviewResponse",
+    "LibraryEntrySet",
+    "LibraryEntryResponse",
+    "FriendRequestCreate",
+    "FriendRequestResponse",
+    "FriendRequestResult",
+    "FriendResponse",
+    "FriendUser",
     "FollowStatus",
 ]

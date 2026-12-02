@@ -25,9 +25,7 @@ class AdminStatsRepository(AbstractAdminStatsRepository):
         users = select(func.count()).select_from(User)
         return StatsCounts(
             users=await self._count(users),
-            experts=await self._count(
-                users.where(User.account_type == AccountType.especialista)
-            ),
+            experts=await self._count(users.where(User.account_type == AccountType.especialista)),
             moderators=await self._count(users.where(User.role == UserRole.moderator)),
             banned=await self._count(users.where(User.is_active == false())),
             muted=await self._count(users.where(User.is_muted == true())),

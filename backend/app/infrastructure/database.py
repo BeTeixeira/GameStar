@@ -23,6 +23,7 @@ engine = create_async_engine(
     **({"connect_args": {"check_same_thread": False}} if _is_sqlite else {}),
 )
 
+
 def configure_sqlite(async_engine: AsyncEngine) -> None:
     """Ajustes do SQLite (testes e modo demonstração); o Postgres já se comporta assim."""
 

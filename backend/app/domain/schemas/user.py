@@ -20,7 +20,7 @@ def _lowercase_email(value: str | None) -> str | None:
 
 
 def _blank_to_none(value: object) -> object:
-    """"" ou só espaços = campo vazio (None)."""
+    """ "" ou só espaços = campo vazio (None)."""
     if isinstance(value, str):
         value = value.strip()
         return value or None

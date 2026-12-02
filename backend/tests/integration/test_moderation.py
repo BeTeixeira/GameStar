@@ -400,6 +400,8 @@ async def test_report_group_carries_author_deactivated_by_role(client, db_sessio
     assert groups[0]["author_deactivated_by_role"] is None
 
     _, mod_headers = await _moderator(client, db_session)
-    assert (await client.post(f"{MOD}/users/{author_id}/ban", headers=mod_headers)).status_code == 200
+    assert (
+        await client.post(f"{MOD}/users/{author_id}/ban", headers=mod_headers)
+    ).status_code == 200
     groups = (await client.get(f"{MOD}/reports", headers=admin_headers)).json()
     assert groups[0]["author_deactivated_by_role"] == "moderator"

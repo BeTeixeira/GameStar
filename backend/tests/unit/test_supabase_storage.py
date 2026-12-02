@@ -18,7 +18,10 @@ def make_storage(handler) -> tuple[SupabaseImageStorage, list[httpx.Request]]:
         return handler(request)
 
     storage = SupabaseImageStorage(
-        url=BASE, service_key="secret-key", bucket="profile-images", transport=httpx.MockTransport(record)
+        url=BASE,
+        service_key="secret-key",
+        bucket="profile-images",
+        transport=httpx.MockTransport(record),
     )
     return storage, seen
 

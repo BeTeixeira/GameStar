@@ -49,7 +49,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     original = f"SELECT b.email FROM {BACKUP_TABLE} b WHERE b.user_id = users.id"
     op.execute(
-        f"UPDATE users SET email = ({original})"
-        f" WHERE id IN (SELECT user_id FROM {BACKUP_TABLE})"
+        f"UPDATE users SET email = ({original}) WHERE id IN (SELECT user_id FROM {BACKUP_TABLE})"
     )
     op.drop_table(BACKUP_TABLE)

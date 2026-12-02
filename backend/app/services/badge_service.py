@@ -50,9 +50,7 @@ class BadgeService:
         logger.info("Badge redeemed: user=%s badge=%s", user_id, badge_id)
         return badge
 
-    async def set_equipped(
-        self, user_id: uuid.UUID, slots: list[str | None]
-    ) -> BadgeCollection:
+    async def set_equipped(self, user_id: uuid.UUID, slots: list[str | None]) -> BadgeCollection:
         if len(slots) > MAX_EQUIPPED:
             raise BadRequestError(f"At most {MAX_EQUIPPED} badges can be equipped.")
         chosen = [badge_id for badge_id in slots if badge_id is not None]

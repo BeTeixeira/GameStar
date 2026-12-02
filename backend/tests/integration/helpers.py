@@ -13,6 +13,7 @@ from app.domain.models.user import AccountType, ExpertArea, User, UserRole
 API = "/api/v1"
 PASSWORD = "Senha12345"
 
+
 async def register_and_login(
     client: AsyncClient, username: str | None = None
 ) -> tuple[str, dict[str, str]]:
@@ -55,7 +56,6 @@ async def create_game(
     )
     assert resp.status_code == 201, resp.text
     return resp.json()["id"]
-
 
 
 async def make_moderator(db_session: AsyncSession, user_id: str) -> None:

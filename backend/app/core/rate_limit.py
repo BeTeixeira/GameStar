@@ -52,7 +52,9 @@ class RateLimiter:
             self._hits.clear()
 
     def _prune(self, now: float) -> None:
-        for key in [k for k, v in self._hits.items() if not v or v[-1] <= now - self.window_seconds]:
+        for key in [
+            k for k, v in self._hits.items() if not v or v[-1] <= now - self.window_seconds
+        ]:
             del self._hits[key]
 
 

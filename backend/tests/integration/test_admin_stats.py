@@ -26,9 +26,7 @@ async def test_stats_counts_and_activity(client: AsyncClient, db_session: AsyncS
     banned_id, _ = await register_and_login(client)
     muted_id, _ = await register_and_login(client)
     for action, target in (("ban", banned_id), ("mute", muted_id)):
-        resp = await client.post(
-            f"{API}/moderation/users/{target}/{action}", headers=admin_headers
-        )
+        resp = await client.post(f"{API}/moderation/users/{target}/{action}", headers=admin_headers)
         assert resp.status_code == 200, resp.text
 
     game_id = await create_game(client, admin_headers, "Zelda")

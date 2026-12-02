@@ -20,9 +20,7 @@ def upgrade() -> None:
     # padrão false: ninguém tem comentário escondido até ligar a opção no app
     with op.batch_alter_table("users") as batch_op:
         batch_op.add_column(
-            sa.Column(
-                "hide_game_comments", sa.Boolean(), server_default=sa.false(), nullable=False
-            )
+            sa.Column("hide_game_comments", sa.Boolean(), server_default=sa.false(), nullable=False)
         )
 
 

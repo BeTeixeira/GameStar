@@ -50,9 +50,7 @@ async def factory(monkeypatch) -> AsyncGenerator[async_sessionmaker[AsyncSession
     await engine.dispose()
 
 
-async def _user_with_tokens(
-    factory: async_sessionmaker[AsyncSession], *tokens: str
-) -> uuid.UUID:
+async def _user_with_tokens(factory: async_sessionmaker[AsyncSession], *tokens: str) -> uuid.UUID:
     user_id = uuid.uuid4()
     async with session_scope(factory) as session:
         session.add(

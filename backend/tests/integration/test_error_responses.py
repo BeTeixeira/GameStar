@@ -29,9 +29,7 @@ LONG_ACCENTS = "é" * 37  # 37 letras, 74 bytes
 
 
 @pytest.mark.parametrize("password", [LONG_ASCII, LONG_ACCENTS])
-async def test_register_rejects_password_over_72_bytes(
-    client: AsyncClient, password: str
-) -> None:
+async def test_register_rejects_password_over_72_bytes(client: AsyncClient, password: str) -> None:
     name = f"u_{uuid.uuid4().hex[:8]}"
     body = {"username": name, "email": f"{name}@example.com", "password": password}
     resp = await client.post(f"{API}/users", json=body)

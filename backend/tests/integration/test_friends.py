@@ -31,13 +31,9 @@ async def test_request_accept_and_remove(client: AsyncClient) -> None:
 
     # cada lado vê o pedido na direção certa
     resp = await client.get(f"{API}/friends/requests", headers=alice["headers"])
-    assert [(r["direction"], r["user"]["username"]) for r in resp.json()] == [
-        ("outgoing", "bruno")
-    ]
+    assert [(r["direction"], r["user"]["username"]) for r in resp.json()] == [("outgoing", "bruno")]
     resp = await client.get(f"{API}/friends/requests", headers=bruno["headers"])
-    assert [(r["direction"], r["user"]["username"]) for r in resp.json()] == [
-        ("incoming", "alice")
-    ]
+    assert [(r["direction"], r["user"]["username"]) for r in resp.json()] == [("incoming", "alice")]
 
     # pendente ainda não é amizade
     resp = await client.get(f"{API}/friends", headers=alice["headers"])
@@ -109,9 +105,9 @@ async def test_request_errors(client: AsyncClient) -> None:
     resp = await _request(client, alice, bruno)
     assert resp.status_code == 409  # pedido repetido
 
-    request_id = (
-        await client.get(f"{API}/friends/requests", headers=bruno["headers"])
-    ).json()[0]["id"]
+    request_id = (await client.get(f"{API}/friends/requests", headers=bruno["headers"])).json()[0][
+        "id"
+    ]
     await client.post(f"{API}/friends/requests/{request_id}/accept", headers=bruno["headers"])
     resp = await _request(client, alice, bruno)
     assert resp.status_code == 409  # já são amigos

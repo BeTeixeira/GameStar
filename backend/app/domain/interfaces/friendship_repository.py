@@ -13,9 +13,7 @@ class AbstractFriendshipRepository(ABC):
         """Amizade/pedido entre os dois usuários, em qualquer direção."""
 
     @abstractmethod
-    async def list_for_user(
-        self, user_id: uuid.UUID, status: FriendshipStatus
-    ) -> list[Friendship]:
+    async def list_for_user(self, user_id: uuid.UUID, status: FriendshipStatus) -> list[Friendship]:
         """Linhas em que o usuário é requester ou addressee, com os dois usuários carregados."""
 
     @abstractmethod

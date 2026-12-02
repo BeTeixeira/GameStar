@@ -36,9 +36,7 @@ class FriendshipRepository(AbstractFriendshipRepository):
         )
         return result.scalar_one_or_none()
 
-    async def list_for_user(
-        self, user_id: uuid.UUID, status: FriendshipStatus
-    ) -> list[Friendship]:
+    async def list_for_user(self, user_id: uuid.UUID, status: FriendshipStatus) -> list[Friendship]:
         result = await self._session.execute(
             select(Friendship)
             .options(*_WITH_USERS)

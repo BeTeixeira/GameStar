@@ -10,7 +10,6 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -72,7 +71,7 @@ def _validate_production_secret(settings: Settings) -> None:
     ):
         raise RuntimeError(
             "SECRET_KEY ausente ou ainda com o valor de demonstração. "
-            "Gere uma chave real (ex.: `python -c \"import secrets; print(secrets.token_hex(32))\"`) "
+            'Gere uma chave real (ex.: `python -c "import secrets; print(secrets.token_hex(32))"`) '
             "e defina SECRET_KEY no ambiente de produção antes de iniciar a API."
         )
 

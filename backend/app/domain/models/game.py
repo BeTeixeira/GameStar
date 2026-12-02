@@ -10,9 +10,7 @@ from app.infrastructure.database import Base
 class Game(Base):
     __tablename__ = "games"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     genre: Mapped[str | None] = mapped_column(String(100))
     developer: Mapped[str | None] = mapped_column(String(200))
@@ -20,7 +18,9 @@ class Game(Base):
     description: Mapped[str | None] = mapped_column(Text)
     cover_image_url: Mapped[str | None] = mapped_column(String(500))
     # URLs das fotos da galeria da página do jogo, na ordem de exibição
-    screenshots: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
+    screenshots: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     # Número do jogo na loja da Steam: evita cadastrar o mesmo jogo duas vezes
     steam_app_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(

@@ -89,7 +89,11 @@ class SupabaseImageStorage(ImageStorage):
     """Bucket público do Supabase Storage (API REST, com a chave secreta do projeto)."""
 
     def __init__(
-        self, url: str, service_key: str, bucket: str, transport: httpx.AsyncBaseTransport | None = None
+        self,
+        url: str,
+        service_key: str,
+        bucket: str,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._base = url.rstrip("/")
         self._bucket = bucket
@@ -110,7 +114,9 @@ class SupabaseImageStorage(ImageStorage):
                 headers={"Content-Type": CONTENT_TYPES[ext], "Cache-Control": "max-age=31536000"},
             )
         if resp.status_code >= 400:
-            logger.error("Supabase upload failed: status=%s body=%s", resp.status_code, resp.text[:300])
+            logger.error(
+                "Supabase upload failed: status=%s body=%s", resp.status_code, resp.text[:300]
+            )
             raise RuntimeError(f"Supabase Storage upload failed ({resp.status_code}).")
         return self._public_prefix + path
 
@@ -121,7 +127,9 @@ class SupabaseImageStorage(ImageStorage):
         try:
             async with self._client() as client:
                 resp = await client.request(
-                    "DELETE", f"{self._base}/storage/v1/object/{self._bucket}", json={"prefixes": [path]}
+                    "DELETE",
+                    f"{self._base}/storage/v1/object/{self._bucket}",
+                    json={"prefixes": [path]},
                 )
             if resp.status_code >= 400:
                 logger.warning("Supabase delete failed: status=%s path=%s", resp.status_code, path)
@@ -132,5 +140,7 @@ class SupabaseImageStorage(ImageStorage):
 
 def default_image_storage() -> ImageStorage:
     if settings.supabase_url and settings.supabase_service_key:
-        return SupabaseImageStorage(settings.supabase_url, settings.supabase_service_key, settings.supabase_bucket)
+        return SupabaseImageStorage(
+            settings.supabase_url, settings.supabase_service_key, settings.supabase_bucket
+        )
     return ImageStorage()

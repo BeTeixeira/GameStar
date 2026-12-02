@@ -45,7 +45,9 @@ async def test_friend_request_respects_preference(client: AsyncClient) -> None:
     )
     assert resp.status_code == 200, resp.text
 
-    await client.post(f"{API}/friends/requests", json={"username": "quieto"}, headers=sender_headers)
+    await client.post(
+        f"{API}/friends/requests", json={"username": "quieto"}, headers=sender_headers
+    )
     await client.post(
         f"{API}/friends/requests", json={"username": "barulhento"}, headers=sender_headers
     )
@@ -99,14 +101,21 @@ async def test_push_token_moves_between_users(
     user_b, headers_b = await register_and_login(client, "dono_b")
     body = {"token": "ExponentPushToken[abc]", "platform": "android"}
 
-    assert (await client.put(f"{API}/notifications/push-token", json=body, headers=headers_a)).status_code == 204
-    assert (await client.put(f"{API}/notifications/push-token", json=body, headers=headers_b)).status_code == 204
+    assert (
+        await client.put(f"{API}/notifications/push-token", json=body, headers=headers_a)
+    ).status_code == 204
+    assert (
+        await client.put(f"{API}/notifications/push-token", json=body, headers=headers_b)
+    ).status_code == 204
 
     rows = (await db_session.execute(select(PushToken))).scalars().all()
     assert [(str(row.user_id), row.token) for row in rows] == [(user_b, body["token"])]
 
     resp = await client.request(
-        "DELETE", f"{API}/notifications/push-token", json={"token": body["token"]}, headers=headers_b
+        "DELETE",
+        f"{API}/notifications/push-token",
+        json={"token": body["token"]},
+        headers=headers_b,
     )
     assert resp.status_code == 204
     assert (await db_session.execute(select(PushToken))).scalars().all() == []

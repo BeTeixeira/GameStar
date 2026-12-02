@@ -75,6 +75,7 @@ app.mount(UPLOAD_URL_PREFIX, StaticFiles(directory=upload_root()), name="uploads
 
 # --- Global exception handlers ---
 
+
 @app.exception_handler(NotFoundError)
 async def not_found_handler(request: Request, exc: NotFoundError) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": str(exc)})
@@ -110,7 +111,9 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/health/db", tags=["health"])
-async def health_check_db(session: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, str]:
+async def health_check_db(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, str]:
     """Consulta o banco. O ping externo (UptimeRobot) usa esta rota para manter o Render
     e o Supabase acordados (o Supabase pausa projetos gratuitos sem uso por 1 semana)."""
     await session.execute(text("SELECT 1"))
