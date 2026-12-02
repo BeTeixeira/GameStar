@@ -1,4 +1,5 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
@@ -45,11 +46,21 @@ class Base(DeclarativeBase):
     pass
 
 
-async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal() as session:
+@asynccontextmanager
+async def session_scope(
+    factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    """Uma sessão por requisição: grava tudo no fim ou desfaz tudo se der erro.
+    Separado de get_db_session para os testes usarem outro banco."""
+    async with factory() as session:
         try:
             yield session
             await session.commit()
         except Exception:
             await session.rollback()
             raise
+
+
+async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
+    async with session_scope(AsyncSessionLocal) as session:
+        yield session
