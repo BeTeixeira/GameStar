@@ -14,6 +14,7 @@ import { Image } from "expo-image";
 import StarBackground, { useStarLayout } from "../components/StarBackground";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { registerConflictMessage, registerFormError } from "../utils/validation";
 
 // Tela de login / cadastro. Usa POST /api/v1/auth/token e POST /api/v1/users.
 // Depois do login o _layout.tsx troca automaticamente para o catálogo.
@@ -36,12 +37,10 @@ export default function Login() {
       setError("Preencha email e senha.");
       return;
     }
-    if (isCadastro && username.trim().length < 3) {
-      setError("O nome de usuário precisa ter pelo menos 3 caracteres.");
-      return;
-    }
-    if (isCadastro && password.length < 8) {
-      setError("A senha precisa ter pelo menos 8 caracteres.");
+    // cadastro: confere no app os mesmos limites da API (mensagens em português)
+    const formError = isCadastro ? registerFormError(username, email, password) : null;
+    if (formError) {
+      setError(formError);
       return;
     }
     setLoading(true);
@@ -50,7 +49,8 @@ export default function Login() {
       if (isCadastro) await register(username, email, password);
       else await login(email, password);
     } catch (e: any) {
-      setError(e.message ?? "Não foi possível entrar.");
+      const message: string = e?.message ?? "Não foi possível entrar.";
+      setError(isCadastro ? registerConflictMessage(message) : message);
     } finally {
       setLoading(false);
     }
