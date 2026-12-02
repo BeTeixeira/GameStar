@@ -3,6 +3,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
+from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.interfaces.review_repository import (
     AbstractReviewRepository,
     ReviewLikes,
@@ -31,9 +32,11 @@ class ReviewService:
         notifications: NotificationService,
         moderation_hook: ModerationHook | None = None,
         friendships: AbstractFriendshipRepository | None = None,
+        games: AbstractGameRepository | None = None,
     ) -> None:
         self._repo = repository
         self._friendships = friendships
+        self._games = games
         self._notifications = notifications
         self._moderation_hook = moderation_hook
 
@@ -114,6 +117,9 @@ class ReviewService:
     async def create_review(self, author: User, data: ReviewCreate) -> Review:
         self._ensure_not_muted(author)
         self._ensure_expert_fields_allowed(author, data)
+        # jogo apagado com a tela aberta: 404, e não "você já avaliou este jogo"
+        if self._games is not None and await self._games.get_by_id(data.game_id) is None:
+            raise NotFoundError("Game", data.game_id)
         if data.pinned:
             await self._repo.unpin_all(author.id)
         review = await self._repo.create(author.id, data)

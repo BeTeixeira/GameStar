@@ -119,6 +119,7 @@ def get_review_service(
         notifications,
         moderation_hook=moderation.on_review_removed,
         friendships=FriendshipRepository(session),
+        games=GameRepository(session),
     )
 
 
@@ -165,13 +166,12 @@ async def get_current_user(
     )
     try:
         payload = decode_access_token(token)
-        user_id: str = payload.get("sub", "")
-        if not user_id:
-            raise credentials_exc
+        # "sub" que não é um id válido (token adulterado ou de outro sistema) = 401, não 500
+        user_id = uuid.UUID(str(payload.get("sub", "")))
     except ValueError:
         raise credentials_exc
 
-    user = await user_service.get_user_or_none(uuid.UUID(user_id))
+    user = await user_service.get_user_or_none(user_id)
     if not user or not user.is_active:
         raise credentials_exc
     return user
