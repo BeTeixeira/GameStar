@@ -1,8 +1,10 @@
 # Ferramentas de teste e checagem (check.ps1 e CI). As versões da API vêm do lock,
 # as mesmas que o Render instala.
 -r requirements.lock.txt
-pytest>=8.2.0
-pytest-asyncio>=0.23.6
-pytest-cov>=5.0.0
-ruff>=0.4.4
-mypy>=1.10.0
+# Versões fixas: o CI reprova erro de lint/tipo, então ele e o seu PC precisam usar
+# exatamente as mesmas regras. Para atualizar, troque aqui e rode o check.ps1.
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+ruff==0.17.6
+mypy==2.4.1
