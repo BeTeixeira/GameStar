@@ -52,11 +52,11 @@ class ModerationService:
                 game_title=review.game.title[:200],
             )
         )
-        logger.info("Review reported: review=%s reporter=%s reason=%s", review_id, reporter.id, reason)
+        logger.info(
+            "Review reported: review=%s reporter=%s reason=%s", review_id, reporter.id, reason
+        )
 
-    async def my_reported_review_ids(
-        self, reporter: User, game_id: uuid.UUID
-    ) -> list[uuid.UUID]:
+    async def my_reported_review_ids(self, reporter: User, game_id: uuid.UUID) -> list[uuid.UUID]:
         return await self._reports.list_reported_review_ids(reporter.id, game_id)
 
     # ── Log de denúncias (moderação) ───────────────────────
@@ -72,16 +72,22 @@ class ModerationService:
         rows_by_review: dict[uuid.UUID, list[ReviewReport]] = {}
         for row in rows:
             rows_by_review.setdefault(row.review_id, []).append(row)
-        return [await self._to_group(rows_by_review[rid], status) for rid in review_ids]
+        # comentários e autores de todos os grupos de uma vez (não 2 consultas por grupo)
+        reviews = {r.id: r for r in await self._reviews.get_many(review_ids)}
+        author_ids = list({row.review_author_id for row in rows if row.review_author_id})
+        authors = {u.id: u for u in await self._users.get_many(author_ids)}
+        return [self._to_group(rows_by_review[rid], status, reviews, authors) for rid in review_ids]
 
-    async def _to_group(self, rows: list[ReviewReport], status: ReportStatus) -> ReportGroup:
+    @staticmethod
+    def _to_group(
+        rows: list[ReviewReport],
+        status: ReportStatus,
+        reviews: dict[uuid.UUID, Review],
+        authors: dict[uuid.UUID, User],
+    ) -> ReportGroup:
         latest = rows[0]
-        review = await self._reviews.get_by_id(latest.review_id)
-        author = (
-            await self._users.get_by_id(latest.review_author_id)
-            if latest.review_author_id
-            else None
-        )
+        review = reviews.get(latest.review_id)
+        author = authors.get(latest.review_author_id) if latest.review_author_id else None
         return ReportGroup(
             review_id=latest.review_id,
             review_exists=review is not None,
@@ -124,7 +130,8 @@ class ModerationService:
         await self.on_review_removed(review, moderator)
 
     async def on_review_removed(self, review: Review, moderator: User) -> None:
-        """Chamado depois que um moderador apagou o comentário: fecha as denúncias e avisa o autor."""
+        """Chamado depois que um moderador apagou o comentário: fecha as denúncias e
+        avisa o autor."""
         await self._reports.resolve_pending(review.id, ReportStatus.removed, moderator.id)
         await notify_review_removed(self._notifications, review)
         logger.info("Review removed by moderation: id=%s by=%s", review.id, moderator.id)
@@ -160,7 +167,10 @@ class ModerationService:
 
     async def unban(self, moderator: User, user_id: uuid.UUID) -> User:
         user = await self._target(moderator, user_id)
-        if moderator.role != UserRole.admin and user.deactivated_by_role != UserRole.moderator.value:
+        if (
+            moderator.role != UserRole.admin
+            and user.deactivated_by_role != UserRole.moderator.value
+        ):
             raise ForbiddenError("Only an administrator can undo this ban.")
         await self._users.set_field(user, "is_active", True)
         updated = await self._users.set_field(user, "deactivated_by_role", None)

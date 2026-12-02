@@ -53,3 +53,10 @@ class ReviewResponse(BaseModel):
     expertise_area: ExpertArea | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class GameRatingItem(BaseModel):
+    """Uma nota do jogo, sem autor: a média conta também os comentários escondidos."""
+
+    rating: int
+    is_expert: bool

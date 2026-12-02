@@ -1,12 +1,15 @@
 import uuid
 
-from sqlalchemy import and_, false, or_, select
+from sqlalchemy import and_, case, false, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
 from app.domain.schemas.user import UserCreate, UserUpdate
+from app.infrastructure.exceptions import ConflictError
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 _REQUIRED_FIELDS = {"username", "email"}
 
@@ -19,6 +22,13 @@ _ACCOUNT_FILTERS = {
 }
 
 
+def _conflict(exc: IntegrityError) -> ConflictError:
+    """Índice único de e-mail ou de usuário (mesmas mensagens do UserService)."""
+    if "email" in str(exc.orig).lower():
+        return ConflictError("Email is already registered.")
+    return ConflictError("Username is already taken.")
+
+
 class UserRepository(AbstractUserRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -27,8 +37,22 @@ class UserRepository(AbstractUserRepository):
         result = await self._session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
+    async def get_many(self, user_ids: list[uuid.UUID]) -> list[User]:
+        if not user_ids:
+            return []
+        result = await self._session.execute(select(User).where(User.id.in_(user_ids)))
+        return list(result.scalars().all())
+
     async def get_by_email(self, email: str) -> User | None:
-        result = await self._session.execute(select(User).where(User.email == email))
+        """Sem diferenciar maiúsculas. Contas antigas que só diferem nas maiúsculas
+        (de antes da migração que padronizou os e-mails): vale a escrita exata."""
+        typed = email.strip()
+        result = await self._session.execute(
+            select(User)
+            .where(func.lower(User.email) == typed.lower())
+            .order_by(case((User.email == typed, 0), else_=1), User.created_at)
+            .limit(1)
+        )
         return result.scalar_one_or_none()
 
     async def get_by_username(self, username: str) -> User | None:
@@ -40,12 +64,12 @@ class UserRepository(AbstractUserRepository):
     ) -> list[User]:
         statement = select(User)
         if query:
-            pattern = f"%{query}%"
+            pattern = contains_pattern(query)
             statement = statement.where(
                 or_(
-                    User.username.ilike(pattern),
-                    User.display_name.ilike(pattern),
-                    User.email.ilike(pattern),
+                    User.username.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.display_name.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.email.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
         condition = _ACCOUNT_FILTERS.get(account_filter or "")
@@ -60,19 +84,29 @@ class UserRepository(AbstractUserRepository):
         user = User(
             username=data.username,
             email=data.email,
-            hashed_password=hash_password(data.password),
+            hashed_password=await hash_password_async(data.password),
         )
-        self._session.add(user)
-        await self._session.flush()
+        # o service já confere duplicados; aqui pega dois envios quase juntos (toque duplo)
+        try:
+            async with self._session.begin_nested():
+                self._session.add(user)
+        except IntegrityError as exc:
+            raise _conflict(exc) from exc
         await self._session.refresh(user)
         return user
 
     async def update(self, user: User, data: UserUpdate) -> User:
-        for field, value in data.model_dump(exclude_unset=True).items():
+        # current_password só confirma a troca de e-mail: não é coluna
+        changes = data.model_dump(exclude_unset=True, exclude={"current_password"})
+        for field, value in changes.items():
             if value is None and field in _REQUIRED_FIELDS:
                 continue  # username/email não podem ficar vazios
             setattr(user, field, value)
-        await self._session.flush()
+        try:
+            async with self._session.begin_nested():
+                await self._session.flush()
+        except IntegrityError as exc:
+            raise _conflict(exc) from exc
         await self._session.refresh(user)
         return user
 
@@ -85,10 +119,6 @@ class UserRepository(AbstractUserRepository):
         await self._session.flush()
         await self._session.refresh(user)
         return user
-
-    async def get_by_github_id(self, github_id: str) -> User | None:
-        result = await self._session.execute(select(User).where(User.github_id == github_id))
-        return result.scalar_one_or_none()
 
     async def delete(self, user: User) -> None:
         await self._session.delete(user)

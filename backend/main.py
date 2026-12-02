@@ -1,8 +1,7 @@
+import asyncio
 import logging
-
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
-
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
@@ -15,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.infrastructure.database import get_db_session
+from app.infrastructure.database import get_db_session, wait_for_background_tasks
 from app.infrastructure.exceptions import (
     BadRequestError,
     ConflictError,
@@ -42,6 +41,11 @@ if settings.sentry_dsn:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting up Gamestar API — env=%s", settings.app_env)
     yield
+    # pushes e limpezas em segundo plano terminam antes de desligar (deploy no Render)
+    try:
+        await asyncio.wait_for(wait_for_background_tasks(), timeout=10)
+    except TimeoutError:
+        logger.warning("Background tasks still running at shutdown.")
     logger.info("Shutting down Gamestar API.")
 
 
@@ -70,6 +74,7 @@ app.mount(UPLOAD_URL_PREFIX, StaticFiles(directory=upload_root()), name="uploads
 
 
 # --- Global exception handlers ---
+
 
 @app.exception_handler(NotFoundError)
 async def not_found_handler(request: Request, exc: NotFoundError) -> JSONResponse:
@@ -106,7 +111,9 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/health/db", tags=["health"])
-async def health_check_db(session: Annotated[AsyncSession, Depends(get_db_session)]) -> dict[str, str]:
+async def health_check_db(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, str]:
     """Consulta o banco. O ping externo (UptimeRobot) usa esta rota para manter o Render
     e o Supabase acordados (o Supabase pausa projetos gratuitos sem uso por 1 semana)."""
     await session.execute(text("SELECT 1"))

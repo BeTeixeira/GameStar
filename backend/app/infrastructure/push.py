@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 import httpx
 
@@ -13,7 +14,9 @@ class PushSender:
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self._transport = transport
 
-    async def send(self, tokens: list[str], title: str, body: str, data: dict) -> list[str]:
+    async def send(
+        self, tokens: list[str], title: str, body: str, data: dict[str, Any]
+    ) -> list[str]:
         """Devolve os tokens que o Expo respondeu como DeviceNotRegistered."""
         if not tokens:
             return []

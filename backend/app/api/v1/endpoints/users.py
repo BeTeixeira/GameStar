@@ -5,11 +5,14 @@ from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, 
 
 from app.api.dependencies import AdminUser, CurrentUserFull, FollowServiceDep, UserServiceDep
 from app.core.rate_limit import client_ip, enforce, register_limiter
+from app.core.security import create_access_token
+from app.domain.models.user import UserRole
 from app.domain.schemas.follow import FollowStatus
 from app.domain.schemas.user import (
     AccountDelete,
     AccountTypeUpdate,
     PasswordChange,
+    PasswordChangeResponse,
     PublicProfile,
     RoleUpdate,
     UserCreate,
@@ -18,7 +21,6 @@ from app.domain.schemas.user import (
     UserStatusUpdate,
     UserUpdate,
 )
-from app.domain.models.user import UserRole
 from app.infrastructure.exceptions import ConflictError, NotFoundError
 from app.infrastructure.storage import MAX_BYTES
 
@@ -55,15 +57,18 @@ async def get_me(current_user: CurrentUserFull) -> UserMeResponse:
 async def update_me(
     data: UserUpdate, service: UserServiceDep, current_user: CurrentUserFull
 ) -> UserMeResponse:
-    user = await service.update_user(current_user.id, data)
+    user = await service.update_user(current_user.id, data, requester=current_user)
     return UserMeResponse.model_validate(user)
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/password", response_model=PasswordChangeResponse)
 async def change_my_password(
     data: PasswordChange, service: UserServiceDep, current_user: CurrentUserFull
-) -> None:
-    await service.change_password(current_user, data.current_password, data.new_password)
+) -> PasswordChangeResponse:
+    """Troca a senha. Os outros aparelhos são desconectados; este recebe um token novo."""
+    user = await service.change_password(current_user, data.current_password, data.new_password)
+    token = create_access_token(str(user.id), role=user.role.value, version=user.token_version)
+    return PasswordChangeResponse(access_token=token)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -86,13 +91,18 @@ async def list_my_following(
 @router.get("/me/followers", response_model=list[PublicProfile])
 async def list_my_followers(
     service: FollowServiceDep,
+    users: UserServiceDep,
     current_user: CurrentUserFull,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ) -> list[PublicProfile]:
     """Quem segue a conta especialista logada (mais recentes primeiro, sem e-mail)."""
     followers = await service.list_followers(current_user, skip=skip, limit=limit)
-    return [PublicProfile.for_viewer(u, current_user) for u in followers]
+    hidden = await users.hidden_content_ids(current_user, followers)
+    return [
+        PublicProfile.for_viewer(u, current_user, hide_private_content=u.id in hidden)
+        for u in followers
+    ]
 
 
 async def _read_upload(file: UploadFile) -> bytes:
@@ -143,7 +153,8 @@ async def get_public_profile(
 ) -> PublicProfile:
     """Perfil público (sem e-mail). Campos de moderação só aparecem para moderador/admin."""
     user = await service.get_public_profile(current_user, user_id)
-    return PublicProfile.for_viewer(user, current_user)
+    hidden = await service.is_content_hidden(current_user, user)
+    return PublicProfile.for_viewer(user, current_user, hide_private_content=hidden)
 
 
 @router.get("/{user_id}", response_model=UserResponse)
@@ -203,7 +214,7 @@ async def update_user(
             detail="You can only update your own profile.",
         )
     try:
-        user = await service.update_user(user_id, data)
+        user = await service.update_user(user_id, data, requester=current_user)
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return UserResponse.model_validate(user)

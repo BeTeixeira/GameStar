@@ -5,7 +5,7 @@
 ![Azure SQL](https://img.shields.io/badge/Azure_SQL-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-> **API RESTful** (Python/FastAPI) do Gamestar — catálogo e avaliação de jogos, com JWT, GitHub OAuth, RBAC e deploy no Azure.
+> **API RESTful** (Python/FastAPI) do Gamestar — catálogo e avaliação de jogos, com JWT, RBAC e deploy no Azure.
 > O app que consome esta API está em [`../mobile`](../mobile/README.md).
 > Para o passo a passo de **como rodar localmente** (modo demonstração, sem Docker/Azure), veja o [README na raiz do projeto](../README.md). Este documento detalha a arquitetura e a configuração de produção.
 
@@ -23,7 +23,7 @@ API back-end em **Python 3.11+**, escalável no Azure, aplicando **SOLID** e **C
 
 - **Catálogo de jogos** — CRUD completo com busca por título, gênero e desenvolvedora.
 - **Avaliações** — nota (1–10) e resenha textual, uma por usuário por jogo.
-- **Autenticação GitHub OAuth 2.0** — login via conta GitHub, JWT com claim de role.
+- **Autenticação por e-mail e senha** — senha com bcrypt, JWT com claim de role.
 - **RBAC** — `admin` tem CRUD total; `user` pode ler, avaliar e comentar.
 - **Conta especialista** — `account_type` do usuário, com área de atuação e empresa (o cadastro público só cria conta normal; a criação de especialista, com confirmação, ainda será definida); as avaliações saem com selo (`is_expert`) e podem ser seguidas por outros usuários.
 
@@ -47,21 +47,6 @@ API back-end em **Python 3.11+**, escalável no Azure, aplicando **SOLID** e **C
 
 ---
 
-### 🔐 GitHub OAuth Flow
-
-```
-Mobile/Browser → GET /api/v1/auth/github/login-url
-             ← { "url": "https://github.com/login/oauth/authorize?..." }
-
-Mobile abre URL no browser → usuário autoriza no GitHub
-GitHub redireciona → GET /api/v1/auth/github/callback?code=...
-Servidor troca code por token → redireciona para gamestar://auth?token=JWT
-
-App captura deep link → armazena JWT → usuário logado
-```
-
----
-
 ### 🛠️ Stack Tecnológica
 
 * **Linguagem:** Python 3.11+
@@ -70,7 +55,7 @@ App captura deep link → armazena JWT → usuário logado
 * **Banco (produção):** Azure SQL via `mssql+aioodbc` (async)
 * **Migrações:** Alembic (modo assíncrono)
 * **Validação:** Pydantic v2
-* **Autenticação:** GitHub OAuth 2.0 + JWT (HS256)
+* **Autenticação:** e-mail e senha (bcrypt) + JWT (HS256, PyJWT)
 * **Padrões:** Clean Architecture + SOLID
 
 ---
@@ -104,9 +89,6 @@ backend/
 |---|---|
 | `SECRET_KEY` | Chave para assinar JWTs |
 | `DATABASE_URL` | URL de conexão (asyncpg local / aioodbc prod) |
-| `GITHUB_CLIENT_ID` | Client ID do OAuth App no GitHub |
-| `GITHUB_CLIENT_SECRET` | Client Secret do OAuth App |
-| `GITHUB_REDIRECT_URI` | Callback URL registrada no GitHub |
 
 ---
 
@@ -139,8 +121,6 @@ API disponível em `http://localhost:8000/docs`
 
 | Método | Rota | Auth |
 |---|---|---|
-| `GET` | `/api/v1/auth/github/login-url` | ❌ |
-| `GET/POST` | `/api/v1/auth/github/callback` | ❌ |
 | `POST` | `/api/v1/auth/token` | ❌ |
 | `POST` | `/api/v1/users` — cadastro (sempre conta normal) | ❌ |
 | `GET/PATCH/DELETE` | `/api/v1/users/me` — perfil do usuário logado (`company`/`expertise_area` só para especialista) | ✅ JWT |
@@ -187,8 +167,6 @@ Produção: `https://webappb-cuf4gxhvh6hmb0h3.chilecentral-01.azurewebsites.net/
 | `ACR_PASSWORD` | Admin password do ACR |
 | `SECRET_KEY` | Chave JWT de produção |
 | `DATABASE_URL` | URL Azure SQL (mssql+aioodbc) |
-| `GITHUB_CLIENT_ID` | OAuth App Client ID |
-| `GITHUB_CLIENT_SECRET` | OAuth App Client Secret |
 
 ---
 

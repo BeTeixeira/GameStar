@@ -2,10 +2,13 @@ import random
 import uuid
 from dataclasses import dataclass
 
+from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
 from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
 from app.domain.models.game import Game
 from app.domain.models.review import Review
+from app.domain.models.user import User
+from app.services.profile_privacy import comment_audience
 
 FEED_PAGE_SIZE = 10
 # Convite para avaliar entra depois destes comentários da página (posição 1..10)
@@ -26,6 +29,13 @@ class FeedResult:
     has_more: bool
 
 
+def _game_id(entry: FeedEntry) -> uuid.UUID | None:
+    """Jogo da tela: o do comentário ou o do convite para avaliar."""
+    if entry.review is not None:
+        return entry.review.game_id
+    return entry.game.id if entry.game is not None else None
+
+
 class FeedService:
     """Feed estilo Reels: comentários sorteados por uma semente que o app escolhe.
 
@@ -33,14 +43,21 @@ class FeedService:
     Quando a recomendação existir, ela substitui o sorteio aqui, na mesma rota.
     """
 
-    def __init__(self, reviews: AbstractReviewRepository, games: AbstractGameRepository) -> None:
+    def __init__(
+        self,
+        reviews: AbstractReviewRepository,
+        games: AbstractGameRepository,
+        friendships: AbstractFriendshipRepository,
+    ) -> None:
         self._reviews = reviews
         self._games = games
+        self._friendships = friendships
 
-    async def get_page(
-        self, viewer_id: uuid.UUID, *, seed: int, page: int, invites: bool
-    ) -> FeedResult:
-        ids = await self._reviews.list_feed_ids(viewer_id)
+    async def get_page(self, viewer: User, *, seed: int, page: int, invites: bool) -> FeedResult:
+        viewer_id = viewer.id
+        # comentários escondidos (perfil privado) só aparecem para amigos e moderação
+        audience = await comment_audience(self._friendships, viewer)
+        ids = await self._reviews.list_feed_ids(viewer_id, audience)
         random.Random(seed).shuffle(ids)
         start = page * FEED_PAGE_SIZE
         page_ids = ids[start : start + FEED_PAGE_SIZE]
@@ -56,15 +73,12 @@ class FeedService:
 
     async def _attach_ratings(self, entries: list[FeedEntry]) -> None:
         """Nota do jogo de cada tela (a mesma da página do jogo)."""
-        game_ids = [
-            entry.review.game_id if entry.review is not None else entry.game.id
-            for entry in entries
-            if entry.review is not None or entry.game is not None
-        ]
+        game_ids = [gid for entry in entries if (gid := _game_id(entry)) is not None]
         summaries = await self._reviews.rating_summaries(game_ids)
         for entry in entries:
-            game_id = entry.review.game_id if entry.review is not None else entry.game.id
-            entry.rating = summaries.get(game_id, GameRatingSummary())
+            game_id = _game_id(entry)
+            if game_id is not None:
+                entry.rating = summaries.get(game_id, GameRatingSummary())
 
     async def _with_invites(
         self,

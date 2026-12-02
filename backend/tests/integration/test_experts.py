@@ -5,7 +5,7 @@ banco (make_expert), já que o fluxo de criação de especialista ainda vai ser 
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,9 +63,7 @@ async def test_expert_fields_are_returned(client: AsyncClient, db_session: Async
     me = (await client.get(f"{API}/users/me", headers=headers)).json()
     assert me["account_type"] == "especialista"
     assert me["expertise_area"] == "jornalista"
-    public = (
-        await client.get(f"{API}/users/{expert_id}/profile", headers=headers)
-    ).json()
+    public = (await client.get(f"{API}/users/{expert_id}/profile", headers=headers)).json()
     assert public["account_type"] == "especialista"
 
 
@@ -102,9 +100,7 @@ async def test_normal_account_cannot_set_expert_fields(client: AsyncClient) -> N
     assert resp.status_code == 400
 
 
-async def test_follow_and_unfollow_expert(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_follow_and_unfollow_expert(client: AsyncClient, db_session: AsyncSession) -> None:
     expert_id, expert_headers = await _register_expert(client, db_session)
     fan_id, fan_headers = await register_and_login(client, "fa1")
 
@@ -118,9 +114,7 @@ async def test_follow_and_unfollow_expert(
 
     me = (await client.get(f"{API}/users/me", headers=expert_headers)).json()
     assert me["followers_count"] == 1
-    public = (
-        await client.get(f"{API}/users/{expert_id}/profile", headers=fan_headers)
-    ).json()
+    public = (await client.get(f"{API}/users/{expert_id}/profile", headers=fan_headers)).json()
     assert public["followers_count"] == 1
 
     following = (await client.get(f"{API}/users/me/following", headers=fan_headers)).json()
@@ -132,9 +126,7 @@ async def test_follow_and_unfollow_expert(
     assert following == []
 
 
-async def test_follow_rules(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_follow_rules(client: AsyncClient, db_session: AsyncSession) -> None:
     expert_id, expert_headers = await _register_expert(client, db_session)
     normal_id, normal_headers = await register_and_login(client, "normal")
 
@@ -200,7 +192,7 @@ async def test_expert_lists_followers(client: AsyncClient, db_session: AsyncSess
     await client.post(f"{API}/users/{expert_id}/follow", headers=first_headers)
     await client.post(f"{API}/users/{expert_id}/follow", headers=second_headers)
     older = await db_session.get(Follow, (uuid.UUID(first_id), uuid.UUID(expert_id)))
-    older.created_at = datetime.now(timezone.utc) - timedelta(days=1)
+    older.created_at = datetime.now(UTC) - timedelta(days=1)
     await db_session.flush()
 
     resp = await client.get(f"{API}/users/me/followers", headers=expert_headers)

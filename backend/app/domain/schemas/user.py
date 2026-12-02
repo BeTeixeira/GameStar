@@ -4,11 +4,23 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.core.security import MAX_PASSWORD_BYTES
 from app.domain.models.user import AccountType, ExpertArea, User, UserRole
 
 
+def _password_fits_bcrypt(value: str) -> str:
+    if len(value.encode()) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_BYTES} bytes.")
+    return value
+
+
+def _lowercase_email(value: str | None) -> str | None:
+    """E-mail não diferencia maiúsculas: "Ana@Gmail.com" e "ana@gmail.com" são a mesma conta."""
+    return value.lower() if value else value
+
+
 def _blank_to_none(value: object) -> object:
-    """"" ou só espaços = campo vazio (None)."""
+    """ "" ou só espaços = campo vazio (None)."""
     if isinstance(value, str):
         value = value.strip()
         return value or None
@@ -23,6 +35,9 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8)
 
+    _password_limit = field_validator("password")(_password_fits_bcrypt)
+    _email_lower = field_validator("email")(_lowercase_email)
+
 
 class UserUpdate(BaseModel):
     username: str | None = Field(None, min_length=3, max_length=50)
@@ -33,14 +48,18 @@ class UserUpdate(BaseModel):
     notify_comments: bool | None = None
     notify_recommendations: bool | None = None
     private_profile: bool | None = None
+    hide_game_comments: bool | None = None
     # Só conta especialista (o service recusa para conta normal)
     company: str | None = Field(None, max_length=80)
     expertise_area: ExpertArea | None = None
+    # Obrigatória só para trocar o próprio e-mail (o service confere)
+    current_password: str | None = Field(None, max_length=200)
 
     # "" ou só espaços em nome de exibição/bio/empresa = apagar o campo
     _strip = field_validator("username", "display_name", "bio", "company", mode="before")(
         _blank_to_none
     )
+    _email_lower = field_validator("email")(_lowercase_email)
 
 
 class AccountTypeUpdate(BaseModel):
@@ -73,6 +92,8 @@ class RoleUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(..., min_length=8)
+
+    _password_limit = field_validator("new_password")(_password_fits_bcrypt)
 
 
 class AccountDelete(BaseModel):
@@ -126,15 +147,23 @@ class PublicProfile(BaseModel):
     is_active: bool | None = None
     is_muted: bool | None = None
     deactivated_by_role: str | None = None
+    # True = perfil privado e quem vê não é amigo: bio e comentários do perfil escondidos
+    content_hidden: bool = False
 
     @classmethod
-    def for_viewer(cls, user: User, viewer: User) -> "PublicProfile":
-        """Monta o perfil e apaga os campos de moderação se quem vê não modera."""
+    def for_viewer(
+        cls, user: User, viewer: User, *, hide_private_content: bool = False
+    ) -> "PublicProfile":
+        """Monta o perfil e apaga os campos de moderação se quem vê não modera.
+        hide_private_content vem do UserService (perfil privado visto por quem não é amigo)."""
         profile = cls.model_validate(user)
         if not viewer.can_moderate:
             profile.is_active = None
             profile.is_muted = None
             profile.deactivated_by_role = None
+        if hide_private_content:
+            profile.bio = None
+            profile.content_hidden = True
         return profile
 
 
@@ -144,3 +173,11 @@ class UserMeResponse(UserResponse):
     notify_friend_requests: bool = True
     notify_comments: bool = True
     notify_recommendations: bool = False
+    hide_game_comments: bool = False
+
+
+class PasswordChangeResponse(BaseModel):
+    """Token novo do aparelho que trocou a senha (os outros aparelhos são desconectados)."""
+
+    access_token: str
+    token_type: str = "bearer"

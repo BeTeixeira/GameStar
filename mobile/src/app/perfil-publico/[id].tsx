@@ -15,7 +15,7 @@ import { BADGE_IMAGES } from "../../data/badgeImages";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 import { useFollow } from "../../context/FollowContext";
-import { api, mediaUrl } from "../../services/api";
+import { ApiError, api, mediaUrl } from "../../services/api";
 import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, Review, mapApiReview } from "../../types";
 import { confirmAction } from "../../utils/confirm";
 
@@ -23,6 +23,8 @@ import { confirmAction } from "../../utils/confirm";
 // Aberta ao tocar no nome de qualquer usuário (comentários, amigos, seguindo, moderação).
 // Dados reais: GET /users/{id}/profile (sem e-mail), GET /reviews/user/{id}
 // e GET /badges/users/{id} (badges equipadas, até 6).
+// Perfil privado visto por quem não é amigo: a API manda content_hidden (sem bio) e
+// recusa os comentários com 403; a tela mostra o aviso no lugar deles.
 // Moderador/admin também vê o bloco de moderação e a lixeira em cada seção.
 export default function PerfilPublico() {
   const { colors } = useAppTheme();
@@ -36,18 +38,26 @@ export default function PerfilPublico() {
   const [badges, setBadges] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [contentHidden, setContentHidden] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    Promise.all([
-      api.get<ApiPublicProfile>(`/api/v1/users/${id}/profile`),
-      api.get<ApiReview[]>(`/api/v1/reviews/user/${id}?limit=100`),
-    ])
+    const loadReviews = async (): Promise<ApiReview[] | null> => {
+      try {
+        return await api.get<ApiReview[]>(`/api/v1/reviews/user/${id}?limit=100`);
+      } catch (e) {
+        // 403 = perfil privado e você não é amigo: não é erro, a tela mostra o aviso
+        if (e instanceof ApiError && e.status === 403) return null;
+        throw e;
+      }
+    };
+    Promise.all([api.get<ApiPublicProfile>(`/api/v1/users/${id}/profile`), loadReviews()])
       .then(([p, r]) => {
         setProfile(p);
+        setContentHidden(!!p.content_hidden || r === null);
         setReviews(
-          r.map(mapApiReview).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date))
+          (r ?? []).map(mapApiReview).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date))
         );
         setError(null);
       })
@@ -158,7 +168,17 @@ export default function PerfilPublico() {
           <ModerationActions profile={profile} onChange={setProfile} />
 
           <Text style={[styles.section, { color: colors.textPrimary }]}>{isExpert ? "Análises" : "Comentários"}</Text>
-          {reviews.length === 0 ? (
+          {contentHidden ? (
+            <View style={[styles.privateBox, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <Ionicons name="lock-closed-outline" size={22} color={colors.textSecondary} />
+              {/* TEXTO EDITÁVEL */}
+              <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>Este perfil é privado</Text>
+              {/* TEXTO EDITÁVEL */}
+              <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: "center" }}>
+                Só amigos veem a bio e os comentários de {name}.
+              </Text>
+            </View>
+          ) : reviews.length === 0 ? (
             <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Nenhum comentário publicado ainda.</Text>
           ) : (
             reviews.map((r) => (
@@ -187,4 +207,5 @@ const styles = StyleSheet.create({
   followButton: { borderWidth: 1, borderRadius: 8, paddingVertical: 11, alignItems: "center" },
   section: { fontSize: 13, fontWeight: "700", marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  privateBox: { borderWidth: 1, borderRadius: 10, padding: 16, alignItems: "center", gap: 6 },
 });

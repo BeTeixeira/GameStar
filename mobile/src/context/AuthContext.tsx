@@ -1,13 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  ApiError,
   LocalFile,
   api,
   loginWithPassword,
   setAuthToken,
   setUnauthorizedHandler,
   uploadFile,
+  whileRotatingToken,
 } from "../services/api";
+import { shouldClearSession } from "../services/apiErrors";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "../services/session";
 import { ApiMe, ApiUser, AuthUser, ExpertArea, mapApiMe } from "../types";
 
@@ -21,6 +22,9 @@ export type ProfileUpdate = Partial<{
   notify_comments: boolean;
   notify_recommendations: boolean;
   private_profile: boolean;
+  hide_game_comments: boolean;
+  // Só para trocar o próprio e-mail: a API pede a senha atual
+  current_password: string;
   // Só conta especialista (a API recusa para conta normal)
   company: string;
   expertise_area: ExpertArea;
@@ -86,13 +90,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyMe(await api.get<ApiMe>("/api/v1/users/me"));
       setSession("ready");
     } catch (e) {
-      if (e instanceof ApiError) {
-        // token vencido ou conta removida: volta para o login
+      if (shouldClearSession(e)) {
+        // 401: token vencido ou conta removida/desativada: volta para o login
         setAuthToken(null);
         await clearSessionToken();
         setSession("ready");
       } else {
-        // sem conexão: mantém a sessão salva e deixa tentar de novo
+        // sem conexão, demora ou erro do servidor (deploy, Render acordando): mantém a
+        // sessão salva e mostra "sem conexão" com o botão de tentar de novo
         setSession("offline");
       }
     }
@@ -154,10 +159,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applyMe]
   );
 
+  // A API desconecta os outros aparelhos e devolve um token novo para este, que fica
+  // logado. API antiga (204, sem token): o token atual continua valendo.
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    await api.post("/api/v1/users/me/password", {
-      current_password: currentPassword,
-      new_password: newPassword,
+    await whileRotatingToken(async () => {
+      const res = await api.post<{ access_token?: string } | undefined>("/api/v1/users/me/password", {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      if (res?.access_token) {
+        setAuthToken(res.access_token);
+        await saveSessionToken(res.access_token);
+      }
     });
   }, []);
 

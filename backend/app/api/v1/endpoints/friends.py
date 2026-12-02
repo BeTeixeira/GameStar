@@ -49,9 +49,7 @@ async def list_friend_requests(
     ]
 
 
-@router.post(
-    "/requests", response_model=FriendRequestResult, status_code=status.HTTP_201_CREATED
-)
+@router.post("/requests", response_model=FriendRequestResult, status_code=status.HTTP_201_CREATED)
 async def send_friend_request(
     data: FriendRequestCreate, service: FriendshipServiceDep, current_user_id: CurrentUser
 ) -> FriendRequestResult:

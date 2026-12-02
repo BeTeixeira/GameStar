@@ -1,12 +1,15 @@
 import uuid
 
-from sqlalchemy import delete as sql_delete, func, or_, select, true, update as sql_update
+from sqlalchemy import ColumnElement, and_, func, not_, or_, select, true
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.domain.interfaces.review_repository import (
     AbstractReviewRepository,
+    CommentAudience,
     GameRatingSummary,
     ReviewLikes,
     ReviewSort,
@@ -17,9 +20,24 @@ from app.domain.models.review_like import ReviewLike
 from app.domain.models.user import AccountType, User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import ConflictError
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 _WITH_USER = selectinload(Review.user)
 _WITH_GAME = selectinload(Review.game)
+
+
+def _visible_to(audience: CommentAudience) -> ColumnElement[bool]:
+    """Condição SQL (com join em User) dos comentários que `audience` pode ver."""
+    if audience.sees_all:
+        return true()
+    hidden_author = and_(
+        User.private_profile == true(),
+        User.hide_game_comments == true(),
+        User.account_type != AccountType.especialista,
+    )
+    if not audience.allowed_authors:
+        return not_(hidden_author)
+    return or_(not_(hidden_author), Review.user_id.in_(audience.allowed_authors))
 
 
 class ReviewRepository(AbstractReviewRepository):
@@ -40,10 +58,13 @@ class ReviewRepository(AbstractReviewRepository):
         limit: int = 20,
         sort: ReviewSort = "recent",
         author_ids: list[uuid.UUID] | None = None,
+        audience: CommentAudience | None = None,
     ) -> list[Review]:
         statement = select(Review).options(_WITH_USER, _WITH_GAME).where(Review.game_id == game_id)
         if author_ids is not None:
             statement = statement.where(Review.user_id.in_(author_ids))
+        if audience is not None and not audience.sees_all:
+            statement = statement.join(User, Review.user_id == User.id).where(_visible_to(audience))
         if sort == "useful":
             likes = (
                 select(ReviewLike.review_id, func.count(ReviewLike.id).label("total"))
@@ -136,13 +157,13 @@ class ReviewRepository(AbstractReviewRepository):
             .options(_WITH_USER, _WITH_GAME)
         )
         if query:
-            pattern = f"%{query}%"
+            pattern = contains_pattern(query)
             statement = statement.where(
                 or_(
-                    Review.body.ilike(pattern),
-                    User.username.ilike(pattern),
-                    User.display_name.ilike(pattern),
-                    Game.title.ilike(pattern),
+                    Review.body.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.username.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.display_name.ilike(pattern, escape=LIKE_ESCAPE),
+                    Game.title.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
         result = await self._session.execute(
@@ -150,8 +171,10 @@ class ReviewRepository(AbstractReviewRepository):
         )
         return list(result.scalars().all())
 
-    async def list_feed_ids(self, exclude_user_id: uuid.UUID) -> list[uuid.UUID]:
-        result = await self._session.execute(
+    async def list_feed_ids(
+        self, exclude_user_id: uuid.UUID, audience: CommentAudience | None = None
+    ) -> list[uuid.UUID]:
+        statement = (
             select(Review.id)
             .join(User, Review.user_id == User.id)
             .where(
@@ -162,7 +185,18 @@ class ReviewRepository(AbstractReviewRepository):
             )
             .order_by(Review.id)
         )
+        if audience is not None:
+            statement = statement.where(_visible_to(audience))
+        result = await self._session.execute(statement)
         return list(result.scalars().all())
+
+    async def ratings_by_game(self, game_id: uuid.UUID) -> list[tuple[int, bool]]:
+        result = await self._session.execute(
+            select(Review.rating, User.account_type == AccountType.especialista)
+            .join(User, Review.user_id == User.id)
+            .where(Review.game_id == game_id)
+        )
+        return [(rating, bool(is_expert)) for rating, is_expert in result.all()]
 
     async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:
         if not review_ids:

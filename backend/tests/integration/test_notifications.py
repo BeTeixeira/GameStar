@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.domain.models.notification import PushToken
+from app.infrastructure.database import start_after_commit_tasks, wait_for_background_tasks
 from app.infrastructure.push import PushSender
 from tests.integration.helpers import API, make_expert, register_and_login
 
@@ -44,7 +45,9 @@ async def test_friend_request_respects_preference(client: AsyncClient) -> None:
     )
     assert resp.status_code == 200, resp.text
 
-    await client.post(f"{API}/friends/requests", json={"username": "quieto"}, headers=sender_headers)
+    await client.post(
+        f"{API}/friends/requests", json={"username": "quieto"}, headers=sender_headers
+    )
     await client.post(
         f"{API}/friends/requests", json={"username": "barulhento"}, headers=sender_headers
     )
@@ -98,14 +101,21 @@ async def test_push_token_moves_between_users(
     user_b, headers_b = await register_and_login(client, "dono_b")
     body = {"token": "ExponentPushToken[abc]", "platform": "android"}
 
-    assert (await client.put(f"{API}/notifications/push-token", json=body, headers=headers_a)).status_code == 204
-    assert (await client.put(f"{API}/notifications/push-token", json=body, headers=headers_b)).status_code == 204
+    assert (
+        await client.put(f"{API}/notifications/push-token", json=body, headers=headers_a)
+    ).status_code == 204
+    assert (
+        await client.put(f"{API}/notifications/push-token", json=body, headers=headers_b)
+    ).status_code == 204
 
     rows = (await db_session.execute(select(PushToken))).scalars().all()
     assert [(str(row.user_id), row.token) for row in rows] == [(user_b, body["token"])]
 
     resp = await client.request(
-        "DELETE", f"{API}/notifications/push-token", json={"token": body["token"]}, headers=headers_b
+        "DELETE",
+        f"{API}/notifications/push-token",
+        json={"token": body["token"]},
+        headers=headers_b,
     )
     assert resp.status_code == 204
     assert (await db_session.execute(select(PushToken))).scalars().all() == []
@@ -135,6 +145,12 @@ async def test_push_failure_does_not_break_action(
 
     resp = await client.post(f"{API}/users/{expert_id}/follow", headers=fan_headers)
     assert resp.status_code == 200, resp.text
+    assert calls == []  # o push só sai depois de gravar (test_push_after_commit.py)
+
+    # na suíte a sessão nunca é gravada de verdade: simula o fim da requisição
+    start_after_commit_tasks(db_session)
+    await wait_for_background_tasks()
+
     items = (await client.get(f"{API}/notifications", headers=expert_headers)).json()
     assert len(items) == 1
     assert len(calls) == 1

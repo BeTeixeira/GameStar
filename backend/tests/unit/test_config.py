@@ -7,6 +7,7 @@ def _reload_config_with_env(monkeypatch: pytest.MonkeyPatch, **env: str):
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     import app.core.config as config_module
+
     importlib.reload(config_module)
     return config_module
 

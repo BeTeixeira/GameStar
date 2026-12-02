@@ -1,9 +1,15 @@
 """Limite de tentativas em memória (janela deslizante), para login e cadastro.
 
 Guarda os horários das últimas tentativas por chave (ex.: IP + email). Serve para
-um servidor só; com várias instâncias, cada uma teria o próprio contador.
-O IP vem de request.client.host: atrás de proxy (ngrok, Cloudflare Tunnel), o
-uvicorn já troca pelo IP real quando o proxy está em --forwarded-allow-ips.
+um servidor só; com várias instâncias (ou --workers 2), cada uma tem o próprio contador.
+
+Login tem dois limites: por IP + e-mail (não trava testers no mesmo wifi) e só por
+e-mail, que não depende do IP: trocar de IP a cada tentativa não burla o bloqueio.
+
+O IP vem do CF-Connecting-IP quando existe: no Render há um Cloudflare na frente, e
+ele sobrescreve esse cabeçalho (o cliente não consegue forjar). O X-Forwarded-For não
+é lido aqui porque o cliente pode mandar o dele. Sem Cloudflare (local, ngrok), vale
+request.client.host.
 """
 
 import math
@@ -46,15 +52,21 @@ class RateLimiter:
             self._hits.clear()
 
     def _prune(self, now: float) -> None:
-        for key in [k for k, v in self._hits.items() if not v or v[-1] <= now - self.window_seconds]:
+        for key in [
+            k for k, v in self._hits.items() if not v or v[-1] <= now - self.window_seconds
+        ]:
             del self._hits[key]
 
 
 login_limiter = RateLimiter(max_calls=10, window_seconds=5 * 60)
+login_email_limiter = RateLimiter(max_calls=20, window_seconds=15 * 60)
 register_limiter = RateLimiter(max_calls=20, window_seconds=60 * 60)
 
 
 def client_ip(request: Request) -> str:
+    cloudflare = request.headers.get("cf-connecting-ip", "").strip()
+    if cloudflare:
+        return cloudflare
     return request.client.host if request.client else "unknown"
 
 

@@ -1,7 +1,7 @@
 """Pedidos para virar conta especialista: criação, decisão do admin e notificações."""
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,7 +141,9 @@ async def test_non_admin_cannot_list_requests(client: AsyncClient):
     request_id = (await client.post(REQUESTS, json=PAYLOAD, headers=headers)).json()["id"]
     assert (await client.get(REQUESTS, headers=headers)).status_code == 403
     assert (await client.get(f"{REQUESTS}/{request_id}", headers=headers)).status_code == 403
-    assert (await client.post(f"{REQUESTS}/{request_id}/approve", headers=headers)).status_code == 403
+    assert (
+        await client.post(f"{REQUESTS}/{request_id}/approve", headers=headers)
+    ).status_code == 403
     rejected = await client.post(
         f"{REQUESTS}/{request_id}/reject", json={"reason": "abc"}, headers=headers
     )
@@ -155,7 +157,7 @@ async def test_admin_lists_filters_and_gets_request(client: AsyncClient, db_sess
     first = (await client.post(REQUESTS, json=PAYLOAD, headers=first_headers)).json()["id"]
     second = (await client.post(REQUESTS, json=PAYLOAD, headers=second_headers)).json()["id"]
     older = await db_session.get(ExpertRequest, uuid.UUID(first))
-    older.created_at = datetime.now(timezone.utc) - timedelta(days=1)
+    older.created_at = datetime.now(UTC) - timedelta(days=1)
     await db_session.flush()
     await client.post(f"{REQUESTS}/{first}/approve", headers=admin)
 
@@ -178,8 +180,12 @@ async def test_approve_refused_when_user_no_longer_eligible(
     expert_id, expert_headers = await register_and_login(client)
     banned_id, banned_headers = await register_and_login(client)
     mod_id, mod_headers = await register_and_login(client)
-    expert_request = (await client.post(REQUESTS, json=PAYLOAD, headers=expert_headers)).json()["id"]
-    banned_request = (await client.post(REQUESTS, json=PAYLOAD, headers=banned_headers)).json()["id"]
+    expert_request = (await client.post(REQUESTS, json=PAYLOAD, headers=expert_headers)).json()[
+        "id"
+    ]
+    banned_request = (await client.post(REQUESTS, json=PAYLOAD, headers=banned_headers)).json()[
+        "id"
+    ]
     mod_request = (await client.post(REQUESTS, json=PAYLOAD, headers=mod_headers)).json()["id"]
 
     await make_expert(db_session, expert_id)

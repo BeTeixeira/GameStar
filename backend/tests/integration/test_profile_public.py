@@ -37,9 +37,7 @@ async def test_profile_moderation_fields_only_for_moderators(
     assert resp.json()["is_muted"] is False
 
 
-async def test_profile_missing_and_inactive(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_profile_missing_and_inactive(client: AsyncClient, db_session: AsyncSession) -> None:
     admin_id, admin_headers = await register_and_login(client, "chefe_perfil")
     await make_admin(db_session, admin_id)
     target_id, _ = await register_and_login(client, "banido_perfil")
@@ -88,9 +86,7 @@ async def test_list_users_filter_banidas(client: AsyncClient, db_session: AsyncS
     assert [u["id"] for u in resp.json()] == [banned_id]
 
 
-async def test_list_users_filter_other_types(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_list_users_filter_other_types(client: AsyncClient, db_session: AsyncSession) -> None:
     admin_id, admin_headers = await register_and_login(client, "chefe_tipos")
     await make_admin(db_session, admin_id)
     mod_id, _ = await register_and_login(client, "mod_tipos")
@@ -119,7 +115,9 @@ async def test_profile_shows_banner_to_other_users(client: AsyncClient, upload_d
     assert resp.json()["banner_url"] is None
 
     resp = await client.put(
-        f"{API}/users/me/banner", files={"file": ("fundo.webp", webp, "image/webp")}, headers=target_headers
+        f"{API}/users/me/banner",
+        files={"file": ("fundo.webp", webp, "image/webp")},
+        headers=target_headers,
     )
     assert resp.status_code == 200, resp.text
     uploaded = resp.json()["banner_url"]

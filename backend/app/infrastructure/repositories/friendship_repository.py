@@ -20,6 +20,13 @@ class FriendshipRepository(AbstractFriendshipRepository):
         )
         return result.scalar_one_or_none()
 
+    async def _load_existing(self, friendship_id: uuid.UUID) -> Friendship:
+        """Recarrega uma amizade que acabou de ser gravada (com os dois usuários)."""
+        friendship = await self._load(friendship_id)
+        if friendship is None:
+            raise RuntimeError(f"Friendship {friendship_id} vanished right after flush")
+        return friendship
+
     async def get_by_id(self, friendship_id: uuid.UUID) -> Friendship | None:
         return await self._load(friendship_id)
 
@@ -36,9 +43,7 @@ class FriendshipRepository(AbstractFriendshipRepository):
         )
         return result.scalar_one_or_none()
 
-    async def list_for_user(
-        self, user_id: uuid.UUID, status: FriendshipStatus
-    ) -> list[Friendship]:
+    async def list_for_user(self, user_id: uuid.UUID, status: FriendshipStatus) -> list[Friendship]:
         result = await self._session.execute(
             select(Friendship)
             .options(*_WITH_USERS)
@@ -54,12 +59,12 @@ class FriendshipRepository(AbstractFriendshipRepository):
         friendship = Friendship(requester_id=requester_id, addressee_id=addressee_id)
         self._session.add(friendship)
         await self._session.flush()
-        return await self._load(friendship.id)
+        return await self._load_existing(friendship.id)
 
     async def accept(self, friendship: Friendship) -> Friendship:
         friendship.status = FriendshipStatus.accepted
         await self._session.flush()
-        return await self._load(friendship.id)
+        return await self._load_existing(friendship.id)
 
     async def delete(self, friendship: Friendship) -> None:
         await self._session.delete(friendship)

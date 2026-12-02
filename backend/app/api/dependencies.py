@@ -6,11 +6,16 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decode_access_token
-from app.domain.models.user import User, UserRole
-from app.infrastructure.database import get_db_session
 from app.domain.interfaces.steam_store import AbstractSteamStore
+from app.domain.models.user import User, UserRole
+from app.infrastructure.database import (
+    AfterCommitTask,
+    AsyncSessionLocal,
+    get_db_session,
+    run_after_commit,
+    session_scope,
+)
 from app.infrastructure.push import PushSender
-from app.infrastructure.steam_store import SteamStore
 from app.infrastructure.repositories import (
     AdminStatsRepository,
     BadgeRepository,
@@ -24,6 +29,7 @@ from app.infrastructure.repositories import (
     ReviewRepository,
     UserRepository,
 )
+from app.infrastructure.steam_store import SteamStore
 from app.services import (
     AdminService,
     BadgeService,
@@ -49,7 +55,12 @@ DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 
 
 def get_user_service(session: DbSession) -> UserService:
-    return UserService(UserRepository(session))
+    def defer(task: AfterCommitTask) -> None:
+        run_after_commit(session, task)
+
+    return UserService(
+        UserRepository(session), friendships=FriendshipRepository(session), defer=defer
+    )
 
 
 def get_game_service(session: DbSession) -> GameService:
@@ -67,7 +78,9 @@ def get_steam_import_service(
 
 
 def get_feed_service(session: DbSession) -> FeedService:
-    return FeedService(ReviewRepository(session), GameRepository(session))
+    return FeedService(
+        ReviewRepository(session), GameRepository(session), FriendshipRepository(session)
+    )
 
 
 def get_library_service(session: DbSession) -> LibraryService:
@@ -78,8 +91,22 @@ def get_badge_service(session: DbSession) -> BadgeService:
     return BadgeService(BadgeRepository(session), UserRepository(session))
 
 
+async def _delete_dead_push_tokens(tokens: list[str]) -> None:
+    """Roda depois da resposta (o push sai em segundo plano): usa uma sessão própria."""
+    async with session_scope(AsyncSessionLocal) as session:
+        await NotificationRepository(session).delete_tokens(tokens)
+
+
 def get_notification_service(session: DbSession) -> NotificationService:
-    return NotificationService(NotificationRepository(session), PushSender())
+    def defer(task: AfterCommitTask) -> None:
+        run_after_commit(session, task)
+
+    return NotificationService(
+        NotificationRepository(session),
+        PushSender(),
+        defer=defer,
+        clean_dead_tokens=_delete_dead_push_tokens,
+    )
 
 
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
@@ -117,6 +144,7 @@ def get_review_service(
         notifications,
         moderation_hook=moderation.on_review_removed,
         friendships=FriendshipRepository(session),
+        games=GameRepository(session),
     )
 
 
@@ -163,14 +191,15 @@ async def get_current_user(
     )
     try:
         payload = decode_access_token(token)
-        user_id: str = payload.get("sub", "")
-        if not user_id:
-            raise credentials_exc
-    except ValueError:
+        # "sub" que não é um id válido (token adulterado ou de outro sistema) = 401, não 500
+        user_id = uuid.UUID(str(payload.get("sub", "")))
+        version = int(payload.get("ver", 0))
+    except (ValueError, TypeError):
         raise credentials_exc
 
-    user = await user_service.get_user_or_none(uuid.UUID(user_id))
-    if not user or not user.is_active:
+    user = await user_service.get_user_or_none(user_id)
+    # versão diferente = a senha foi trocada em outro aparelho depois deste login
+    if not user or not user.is_active or version != user.token_version:
         raise credentials_exc
     return user
 
@@ -183,11 +212,15 @@ async def get_optional_user(
     if not token:
         return None
     try:
-        user_id = decode_access_token(token).get("sub", "")
-        user = await user_service.get_user_or_none(uuid.UUID(user_id)) if user_id else None
-    except ValueError:
+        payload = decode_access_token(token)
+        user_id = uuid.UUID(str(payload.get("sub", "")))
+        version = int(payload.get("ver", 0))
+    except (ValueError, TypeError):
         return None
-    return user if user and user.is_active else None
+    user = await user_service.get_user_or_none(user_id)
+    if not user or not user.is_active or version != user.token_version:
+        return None
+    return user
 
 
 async def get_current_user_id(

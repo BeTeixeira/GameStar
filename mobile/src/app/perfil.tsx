@@ -27,6 +27,7 @@ import SelectField from "../components/SelectField";
 import ConfirmModal from "../components/ConfirmModal";
 import BadgeSlots from "../components/BadgeSlots";
 import { MAX_SLOTS, useBadges } from "../context/BadgesContext";
+import { showNotice } from "../utils/confirm";
 
 // Tela de perfil — rota "/perfil". Cabeçalho (fundo, foto, estatísticas) +
 // edição da conta. Tudo é salvo na API em /api/v1/users/me.
@@ -43,6 +44,8 @@ function friendlyError(e: any): string {
   if (msg.startsWith("Email")) return "Esse e-mail já está em uso.";
   if (msg.startsWith("Username")) return "Esse nome de usuário já está em uso.";
   if (msg === "Current password is incorrect.") return "Senha atual incorreta.";
+  if (msg === "Current password is required to change the email.")
+    return "Informe sua senha atual para trocar o e-mail.";
   if (msg === "New password must be different from the current one.")
     return "A nova senha deve ser diferente da atual.";
   if (msg === "Password is incorrect.") return "Senha incorreta.";
@@ -102,12 +105,44 @@ export default function Perfil() {
   const [notifyComments, setNotifyComments] = useState(user?.notifyComments ?? true);
   const [notifyRecommendations, setNotifyRecommendations] = useState(user?.notifyRecommendations ?? false);
   const [privateProfile, setPrivateProfile] = useState(user?.privateProfile ?? false);
+  const [hideGameComments, setHideGameComments] = useState(user?.hideGameComments ?? false);
   // Conta especialista: empresa e área de atuação
   const [company, setCompany] = useState(user?.company ?? "");
   const [expertiseArea, setExpertiseArea] = useState<ExpertArea | null>(user?.expertiseArea ?? null);
-  const [profileErrors, setProfileErrors] = useState<{ username?: string; email?: string }>({});
+  const [profileErrors, setProfileErrors] = useState<{ username?: string; email?: string; emailPassword?: string }>({});
+  // Trocar o e-mail pede a senha atual (a API confere)
+  const [emailPassword, setEmailPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  // Os switches de privacidade salvam na hora (sem esperar "Salvar alterações")
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [privacyMessage, setPrivacyMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  const savePrivacy = async (nextPrivate: boolean, nextHide: boolean) => {
+    const previous = { privateProfile, hideGameComments };
+    // a opção dos jogos só vale com o perfil privado: desligar o privado desliga ela também
+    const hide = nextPrivate && nextHide;
+    setPrivateProfile(nextPrivate);
+    setHideGameComments(hide);
+    setPrivacyMessage(null);
+    setSavingPrivacy(true);
+    try {
+      await updateProfile({ private_profile: nextPrivate, hide_game_comments: hide });
+      // TEXTO EDITÁVEL
+      const text = !nextPrivate
+        ? "Seu perfil está público."
+        : hide
+          ? "Perfil privado ativado. Seus comentários nos jogos também estão escondidos."
+          : "Perfil privado ativado.";
+      setPrivacyMessage({ ok: true, text });
+    } catch (e) {
+      setPrivateProfile(previous.privateProfile);
+      setHideGameComments(previous.hideGameComments);
+      setPrivacyMessage({ ok: false, text: friendlyError(e) });
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   // ---------- senha ----------
   const [currentPassword, setCurrentPassword] = useState("");
@@ -172,6 +207,9 @@ export default function Perfil() {
     if (cleanUsername.length < 3 || /\s/.test(cleanUsername))
       errors.username = "Use pelo menos 3 caracteres, sem espaços.";
     if (!EMAIL_REGEX.test(email.trim())) errors.email = "Informe um e-mail válido.";
+    // a API guarda o e-mail em minúsculas: mudar só a maiúscula não é trocar
+    const emailChanged = email.trim().toLowerCase() !== (user?.email ?? "").toLowerCase();
+    if (emailChanged && !emailPassword) errors.emailPassword = "Informe sua senha atual para trocar o e-mail.";
     setProfileErrors(errors);
     setSaveMessage(null);
     if (Object.keys(errors).length > 0) return;
@@ -182,19 +220,23 @@ export default function Perfil() {
         display_name: displayName,
         username: cleanUsername,
         email: email.trim(),
+        ...(emailChanged ? { current_password: emailPassword } : {}),
         bio,
         notify_friend_requests: notifyFriendRequests,
         notify_comments: notifyComments,
         notify_recommendations: notifyRecommendations,
         private_profile: privateProfile,
+        hide_game_comments: privateProfile && hideGameComments,
         // Só conta especialista (a API recusa esses campos para conta normal)
         ...(isExpert ? { company: company.trim() } : {}),
         ...(isExpert && expertiseArea ? { expertise_area: expertiseArea } : {}),
       });
+      setEmailPassword("");
       setSaveMessage({ ok: true, text: "Alterações salvas." });
     } catch (e) {
       const text = friendlyError(e);
       if (text.includes("nome de usuário")) setProfileErrors({ username: text });
+      else if (text.includes("senha atual")) setProfileErrors({ emailPassword: text });
       else if (text.includes("e-mail")) setProfileErrors({ email: text });
       setSaveMessage({ ok: false, text });
     } finally {
@@ -222,6 +264,8 @@ export default function Perfil() {
       setNewPassword("");
       setConfirmPassword("");
       setPasswordMessage("Senha alterada com sucesso.");
+      // TEXTO EDITÁVEL
+      showNotice("Senha alterada com sucesso", "Os outros aparelhos conectados à sua conta foram desconectados.");
     } catch (e) {
       const text = friendlyError(e);
       if (text === "Senha atual incorreta.") setPasswordErrors({ current: text });
@@ -417,6 +461,19 @@ export default function Perfil() {
             keyboardType="email-address"
             placeholder="voce@email.com"
           />
+          {/* Só aparece quando o e-mail foi alterado: a API pede a senha atual */}
+          {email.trim().toLowerCase() !== user.email.toLowerCase() && (
+            <ProfileField
+              label="Senha atual"
+              value={emailPassword}
+              onChangeText={setEmailPassword}
+              error={profileErrors.emailPassword}
+              isPassword
+              // TEXTO EDITÁVEL
+              helper="Para trocar o e-mail, confirme sua senha."
+              placeholder="Sua senha"
+            />
+          )}
           {/* CONTA ESPECIALISTA — empresa e área de atuação (opções da caixa em EXPERT_AREAS, src/types) */}
           {isExpert && (
             <>
@@ -465,11 +522,36 @@ export default function Perfil() {
         {/* "Perfil privado": removido para a conta especialista (perfil sempre público) */}
         {!isExpert && (
           <SectionCard title="Privacidade" icon="shield-checkmark-outline">
+            {/* TEXTO EDITÁVEL */}
             <SwitchRow
-              label="Perfil privado (só amigos veem minha lista)"
+              label="Perfil privado"
               value={privateProfile}
-              onChange={setPrivateProfile}
+              onChange={(value) => savePrivacy(value, hideGameComments)}
+              disabled={savingPrivacy}
             />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              Quem não é seu amigo não vê sua bio nem os comentários do seu perfil. Foto, fundo,
+              nome e badges continuam aparecendo.
+            </Text>
+            {/* TEXTO EDITÁVEL */}
+            <SwitchRow
+              label="Esconder também meus comentários nas páginas de jogos"
+              value={privateProfile && hideGameComments}
+              onChange={(value) => savePrivacy(true, value)}
+              disabled={!privateProfile || savingPrivacy}
+            />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              {privateProfile
+                ? "Seus comentários somem dos jogos e do feed para quem não é seu amigo. Sua nota continua contando na média do jogo."
+                : "Ligue o perfil privado para usar esta opção."}
+            </Text>
+            {privacyMessage && (
+              <Text style={[styles.helper, { color: privacyMessage.ok ? colors.accent : colors.danger }]}>
+                {privacyMessage.text}
+              </Text>
+            )}
           </SectionCard>
         )}
 
@@ -622,14 +704,17 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+type SwitchRowProps = { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean };
+
+function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps) {
   const { colors } = useAppTheme();
   return (
-    <View style={styles.switchRow}>
+    <View style={[styles.switchRow, disabled && { opacity: 0.5 }]}>
       <Text style={{ flex: 1, fontSize: 12, color: colors.textPrimary, marginRight: 10 }}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}
+        disabled={disabled}
         trackColor={{ false: colors.cardBorder, true: colors.accent }}
         thumbColor="#FFFFFF"
       />

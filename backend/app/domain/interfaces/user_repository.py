@@ -13,6 +13,10 @@ class AbstractUserRepository(ABC):
     async def get_by_email(self, email: str) -> User | None: ...
 
     @abstractmethod
+    async def get_many(self, user_ids: list[uuid.UUID]) -> list[User]:
+        """Vários usuários numa consulta só (ids que não existem são ignorados)."""
+
+    @abstractmethod
     async def get_by_username(self, username: str) -> User | None: ...
 
     @abstractmethod
@@ -27,9 +31,6 @@ class AbstractUserRepository(ABC):
 
     @abstractmethod
     async def update(self, user: User, data: UserUpdate) -> User: ...
-
-    @abstractmethod
-    async def get_by_github_id(self, github_id: str) -> User | None: ...
 
     @abstractmethod
     async def delete(self, user: User) -> None: ...

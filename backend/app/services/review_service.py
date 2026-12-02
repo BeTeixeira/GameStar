@@ -1,8 +1,9 @@
-import uuid
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
+from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.interfaces.review_repository import (
     AbstractReviewRepository,
     ReviewLikes,
@@ -12,8 +13,9 @@ from app.domain.models.review import Review
 from app.domain.models.user import User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
-from app.services.notification_service import NotificationService
 from app.services.game_friends_service import accepted_friends
+from app.services.notification_service import NotificationService
+from app.services.profile_privacy import can_view_game_comment, comment_audience
 from app.services.review_removal import ensure_can_remove, notify_review_removed
 
 logger = logging.getLogger(__name__)
@@ -30,9 +32,11 @@ class ReviewService:
         notifications: NotificationService,
         moderation_hook: ModerationHook | None = None,
         friendships: AbstractFriendshipRepository | None = None,
+        games: AbstractGameRepository | None = None,
     ) -> None:
         self._repo = repository
         self._friendships = friendships
+        self._games = games
         self._notifications = notifications
         self._moderation_hook = moderation_hook
 
@@ -50,16 +54,34 @@ class ReviewService:
         limit: int = 20,
         sort: ReviewSort = "recent",
         friends_of: uuid.UUID | None = None,
+        viewer: User | None = None,
     ) -> list[Review]:
-        """friends_of: só comentários dos amigos dessa pessoa (aba Amigos da página do jogo)."""
+        """friends_of: só comentários dos amigos dessa pessoa (aba Amigos da página do jogo).
+        viewer: quem está lendo (None = visitante); some o que ele não pode ver."""
         author_ids = None
-        if friends_of is not None and self._friendships is not None:
-            author_ids = [f.id for f in await accepted_friends(self._friendships, friends_of)]
-            if not author_ids:
-                return []
+        audience = None
+        if self._friendships is not None:
+            if friends_of is not None:
+                author_ids = [f.id for f in await accepted_friends(self._friendships, friends_of)]
+                if not author_ids:
+                    return []
+            audience = await comment_audience(self._friendships, viewer)
         return await self._repo.list_by_game(
-            game_id, skip=skip, limit=limit, sort=sort, author_ids=author_ids
+            game_id, skip=skip, limit=limit, sort=sort, author_ids=author_ids, audience=audience
         )
+
+    async def get_visible_review(self, review_id: uuid.UUID, viewer: User | None) -> Review:
+        """Link direto para um comentário: escondido = 404, como se não existisse."""
+        review = await self.get_review(review_id)
+        if self._friendships is not None and not await can_view_game_comment(
+            self._friendships, review.user, viewer
+        ):
+            raise NotFoundError("Review", review_id)
+        return review
+
+    async def ratings_by_game(self, game_id: uuid.UUID) -> list[tuple[int, bool]]:
+        """Todas as notas do jogo (escondidas também), sem dizer de quem são."""
+        return await self._repo.ratings_by_game(game_id)
 
     async def like_stats(self, reviews: list[Review], viewer_id: uuid.UUID | None) -> ReviewLikes:
         return await self._repo.like_stats([r.id for r in reviews], viewer_id)
@@ -95,6 +117,9 @@ class ReviewService:
     async def create_review(self, author: User, data: ReviewCreate) -> Review:
         self._ensure_not_muted(author)
         self._ensure_expert_fields_allowed(author, data)
+        # jogo apagado com a tela aberta: 404, e não "você já avaliou este jogo"
+        if self._games is not None and await self._games.get_by_id(data.game_id) is None:
+            raise NotFoundError("Game", data.game_id)
         if data.pinned:
             await self._repo.unpin_all(author.id)
         review = await self._repo.create(author.id, data)

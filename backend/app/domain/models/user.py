@@ -1,11 +1,15 @@
 import enum
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, String, Uuid, false, func, true
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
+
+if TYPE_CHECKING:  # só para o mypy: em tempo de execução seria import circular
+    from app.domain.models.review import Review
 
 
 class UserRole(str, enum.Enum):
@@ -33,9 +37,7 @@ class ExpertArea(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -82,8 +84,18 @@ class User(Base):
     private_profile: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Só vale com private_profile: esconde os comentários nas páginas de jogos e no feed
+    # de quem não é amigo (a nota continua contando na média do jogo)
+    hide_game_comments: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     is_muted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
+    )
+    # Versão da sessão, gravada no token ("ver"). Trocar a senha aumenta: os tokens
+    # antigos (outros aparelhos) param de valer. Token sem "ver" conta como 0.
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
     )
     # Papel de quem desativou a conta ("admin" ou "moderator"); None se ativa
     deactivated_by_role: Mapped[str | None] = mapped_column(String(10), nullable=True)
@@ -93,7 +105,7 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(UTC),
         nullable=False,
     )
 
@@ -108,6 +120,15 @@ class User(Base):
     @property
     def can_moderate(self) -> bool:
         return self.role in (UserRole.moderator, UserRole.admin)
+
+    @property
+    def hides_profile_content(self) -> bool:
+        """Perfil privado de verdade: conta especialista é sempre pública."""
+        return self.private_profile and not self.is_expert
+
+    @property
+    def hides_game_comments(self) -> bool:
+        return self.hides_profile_content and self.hide_game_comments
 
     reviews: Mapped[list["Review"]] = relationship(  # noqa: F821
         "Review", back_populates="user", cascade="all, delete-orphan"

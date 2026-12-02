@@ -19,7 +19,7 @@ import { useGames } from "../../context/GamesContext";
 import { LibraryStatus, STATUS_LABELS, useLibrary } from "../../context/LibraryContext";
 import { useFollow } from "../../context/FollowContext";
 import { api } from "../../services/api";
-import { ApiGameFriendsSummary, ApiReview, Review, ReportReason, mapApiReview } from "../../types";
+import { ApiGameFriendsSummary, ApiGameRating, ApiReview, Review, ReportReason, mapApiReview } from "../../types";
 import Screen from "../../components/Screen";
 import BottomTabs from "../../components/BottomTabs";
 import StarRating from "../../components/StarRating";
@@ -45,6 +45,7 @@ import { actionErrorMessage } from "../../utils/errors";
 // Capa grande, sinopse, fotos e notas detalhadas ficam em "Detalhes ›".
 // Cada aba guarda sua lista, filtro e posição da rolagem ao alternar.
 // API: GET /reviews/game/{id}?sort=recent|useful&friends_only=&skip=&limit=20,
+//      GET /reviews/game/{id}/ratings (notas da média, inclusive de comentários escondidos),
 //      GET /games/{id}/friends, POST/DELETE /reviews/{id}/like.
 // ============================================================
 
@@ -78,7 +79,8 @@ const SORT_OPTIONS: { value: Sort; label: string }[] = [
 ];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const average = (list: Review[]) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : null);
+type Rated = { rating: number; isExpert: boolean }; // rating em estrelas (1–5)
+const average = (list: Rated[]) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : null);
 
 export default function DetalheJogo() {
   const { colors } = useAppTheme();
@@ -95,6 +97,8 @@ export default function DetalheJogo() {
   const [sort, setSort] = useState<Sort>("recent");
   const [lists, setLists] = useState<Record<CommentTab, ListState>>({ all: EMPTY_LIST, friends: EMPTY_LIST });
   const [statsReviews, setStatsReviews] = useState<Review[]>([]);
+  // Todas as notas do jogo (null = API antiga sem a rota: a média usa statsReviews)
+  const [ratings, setRatings] = useState<Rated[] | null>(null);
   const [friendsSummary, setFriendsSummary] = useState<ApiGameFriendsSummary | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -158,12 +162,15 @@ export default function DetalheJogo() {
 
   const loadStats = useCallback(async () => {
     try {
-      const [data, reported] = await Promise.all([
+      const [data, reported, allRatings] = await Promise.all([
         api.get<ApiReview[]>(`/api/v1/reviews/game/${id}?limit=${STATS_LIMIT}`),
         api.get<string[]>(`/api/v1/reviews/game/${id}/my-reports`).catch(() => [] as string[]),
+        api.get<ApiGameRating[]>(`/api/v1/reviews/game/${id}/ratings`).catch(() => null),
       ]);
       setStatsReviews(data.map(mapApiReview));
       setReportedIds(reported);
+      // mesma conversão do mapApiReview: escala 1–10 da API → 1–5 estrelas
+      setRatings(allRatings?.map((r) => ({ rating: Math.max(1, Math.round(r.rating / 2)), isExpert: r.is_expert })) ?? null);
     } catch {
       // o resumo fica sem nota; a lista mostra o erro dela
     }
@@ -193,17 +200,18 @@ export default function DetalheJogo() {
   const myReview = myReviewFor(id) ?? statsReviews.find((r) => r.userId === user?.id);
 
   const stats: RatingStats = useMemo(() => {
-    const users = statsReviews.filter((r) => !r.isExpert);
-    const experts = statsReviews.filter((r) => r.isExpert);
+    const all: Rated[] = ratings ?? statsReviews;
+    const users = all.filter((r) => !r.isExpert);
+    const experts = all.filter((r) => r.isExpert);
     return {
       userAverage: average(users),
       userCount: users.length,
       expertAverage: average(experts),
       expertCount: experts.length,
-      breakdown: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: statsReviews.filter((r) => r.rating === stars).length })),
-      total: statsReviews.length,
+      breakdown: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: all.filter((r) => r.rating === stars).length })),
+      total: all.length,
     };
-  }, [statsReviews]);
+  }, [ratings, statsReviews]);
   const headline = stats.userAverage ?? stats.expertAverage;
   const friendIds = useMemo(() => new Set(lists.friends.items.map((r) => r.userId)), [lists.friends.items]);
 

@@ -1,6 +1,8 @@
 import uuid
+from typing import Any, cast
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.follow_repository import AbstractFollowRepository
@@ -26,7 +28,7 @@ class FollowRepository(AbstractFollowRepository):
             )
         )
         await self._session.flush()
-        return result.rowcount > 0
+        return int(cast("CursorResult[Any]", result).rowcount) > 0
 
     async def count_followers(self, user_id: uuid.UUID) -> int:
         result = await self._session.execute(
