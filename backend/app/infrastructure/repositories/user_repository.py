@@ -1,12 +1,14 @@
 import uuid
 
 from sqlalchemy import and_, false, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
 from app.domain.schemas.user import UserCreate, UserUpdate
+from app.infrastructure.exceptions import ConflictError
 
 _REQUIRED_FIELDS = {"username", "email"}
 
@@ -17,6 +19,13 @@ _ACCOUNT_FILTERS = {
     "admins": User.role == UserRole.admin,
     "banidas": User.is_active == false(),
 }
+
+
+def _conflict(exc: IntegrityError) -> ConflictError:
+    """Índice único de e-mail ou de usuário (mesmas mensagens do UserService)."""
+    if "email" in str(exc.orig).lower():
+        return ConflictError("Email is already registered.")
+    return ConflictError("Username is already taken.")
 
 
 class UserRepository(AbstractUserRepository):
@@ -62,8 +71,12 @@ class UserRepository(AbstractUserRepository):
             email=data.email,
             hashed_password=hash_password(data.password),
         )
-        self._session.add(user)
-        await self._session.flush()
+        # o service já confere duplicados; aqui pega dois envios quase juntos (toque duplo)
+        try:
+            async with self._session.begin_nested():
+                self._session.add(user)
+        except IntegrityError as exc:
+            raise _conflict(exc) from exc
         await self._session.refresh(user)
         return user
 
@@ -72,7 +85,11 @@ class UserRepository(AbstractUserRepository):
             if value is None and field in _REQUIRED_FIELDS:
                 continue  # username/email não podem ficar vazios
             setattr(user, field, value)
-        await self._session.flush()
+        try:
+            async with self._session.begin_nested():
+                await self._session.flush()
+        except IntegrityError as exc:
+            raise _conflict(exc) from exc
         await self._session.refresh(user)
         return user
 
