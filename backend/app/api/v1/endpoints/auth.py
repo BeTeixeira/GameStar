@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.api.dependencies import UserServiceDep
 from app.core.config import settings
-from app.core.rate_limit import client_ip, enforce, login_limiter
+from app.core.rate_limit import client_ip, enforce, login_email_limiter, login_limiter
 from app.core.security import create_access_token, verify_password
 from app.domain.schemas.user import UserCreate
 
@@ -39,8 +39,11 @@ async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     user_service: UserServiceDep,
 ) -> TokenResponse:
+    email_key = form.username.strip().lower()
+    # Só por e-mail: trocar de IP a cada tentativa não burla o bloqueio
+    enforce(login_email_limiter, email_key)
     # Por IP + email: limita chute de senha numa conta sem travar testers no mesmo wifi
-    enforce(login_limiter, f"{client_ip(request)}|{form.username.strip().lower()}")
+    enforce(login_limiter, f"{client_ip(request)}|{email_key}")
     user = await user_service._repo.get_by_email(form.username)  # noqa: SLF001
     if not user or not verify_password(form.password, user.hashed_password):
         raise HTTPException(
