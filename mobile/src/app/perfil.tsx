@@ -207,7 +207,8 @@ export default function Perfil() {
     if (cleanUsername.length < 3 || /\s/.test(cleanUsername))
       errors.username = "Use pelo menos 3 caracteres, sem espaços.";
     if (!EMAIL_REGEX.test(email.trim())) errors.email = "Informe um e-mail válido.";
-    const emailChanged = email.trim() !== user?.email;
+    // a API guarda o e-mail em minúsculas: mudar só a maiúscula não é trocar
+    const emailChanged = email.trim().toLowerCase() !== (user?.email ?? "").toLowerCase();
     if (emailChanged && !emailPassword) errors.emailPassword = "Informe sua senha atual para trocar o e-mail.";
     setProfileErrors(errors);
     setSaveMessage(null);
@@ -461,7 +462,7 @@ export default function Perfil() {
             placeholder="voce@email.com"
           />
           {/* Só aparece quando o e-mail foi alterado: a API pede a senha atual */}
-          {email.trim() !== user.email && (
+          {email.trim().toLowerCase() !== user.email.toLowerCase() && (
             <ProfileField
               label="Senha atual"
               value={emailPassword}
