@@ -1,6 +1,10 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { File, UploadType } from "expo-file-system";
+import { ApiError, NetworkError, TimeoutError, errorMessage, fetchWithTimeout } from "./apiErrors";
+
+// Tipos de erro ficam em apiErrors.ts (testados); reexportados para as telas
+export { ApiError, NetworkError, TimeoutError } from "./apiErrors";
 
 // ============================================================
 // CLIENTE DA API (backend FastAPI em backend/).
@@ -58,27 +62,35 @@ function handleUnauthorized(status: number, sentToken: string | null): void {
   if (status === 401 && sentToken && sentToken === _token) _onUnauthorized?.();
 }
 
-// Falha de rede (sem internet, servidor fora do ar): a requisição nem chegou na API.
-export class NetworkError extends Error {}
-
 function networkError(): NetworkError {
+  // TEXTO EDITÁVEL
   const base = "Sem conexão com o servidor. Confira sua internet e tente de novo.";
   return new NetworkError(__DEV__ ? `${base} (API: ${BASE_URL})` : base);
 }
 
-// Erro HTTP da API; `status` permite tratar casos específicos (ex: 404, 409) na tela.
-export class ApiError extends Error {
-  constructor(message: string, public status: number) {
-    super(message);
-  }
-}
+// Tempo limite das chamadas. A primeira espera mais: o Render (plano grátis) dorme e
+// leva perto de 1 minuto para acordar. Depois que a API respondeu, 20 s bastam.
+const FIRST_CALL_TIMEOUT_MS = 60_000;
+const CALL_TIMEOUT_MS = 20_000;
+let _apiAwake = false;
 
-// FastAPI devolve erros como { detail: "..." } ou, em validação, { detail: [{ msg }] }
-function errorMessage(err: any, status: number): string {
-  const detail = err?.detail;
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
-  return `Erro HTTP ${status}`;
+async function send(path: string, init: RequestInit, label: string): Promise<Response> {
+  try {
+    const res = await fetchWithTimeout(
+      `${BASE_URL}${path}`,
+      init,
+      _apiAwake ? CALL_TIMEOUT_MS : FIRST_CALL_TIMEOUT_MS
+    );
+    _apiAwake = true;
+    return res;
+  } catch (e) {
+    console.warn(`[api] ${label} falhou antes de chegar na API:`, e);
+    if (e instanceof TimeoutError) {
+      _apiAwake = false; // a API pode ter dormido de novo: a próxima espera mais
+      throw e;
+    }
+    throw networkError();
+  }
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -92,17 +104,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const sentToken = _token;
   if (sentToken) headers["Authorization"] = `Bearer ${sentToken}`;
 
-  let res: Response;
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
+  const res = await send(
+    path,
+    {
       method,
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
-    });
-  } catch (e) {
-    console.warn(`[api] ${method} ${path} falhou antes de chegar na API:`, e);
-    throw networkError();
-  }
+    },
+    `${method} ${path}`
+  );
 
   if (!res.ok) {
     handleUnauthorized(res.status, sentToken);
@@ -116,19 +126,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export async function loginWithPassword(email: string, password: string): Promise<string> {
   const body = new URLSearchParams({ username: email, password });
-  let res: Response;
-  try {
-    res = await fetch(`${BASE_URL}/api/v1/auth/token`, {
+  const res = await send(
+    "/api/v1/auth/token",
+    {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         "ngrok-skip-browser-warning": "1",
       },
       body: body.toString(),
-    });
-  } catch {
-    throw networkError();
-  }
+    },
+    "login"
+  );
   if (!res.ok) {
     if (res.status === 401) throw new Error("Email ou senha incorretos.");
     const err = await res.json().catch(() => null);

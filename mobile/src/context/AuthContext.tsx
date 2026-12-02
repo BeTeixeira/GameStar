@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  ApiError,
   LocalFile,
   api,
   loginWithPassword,
@@ -8,6 +7,7 @@ import {
   setUnauthorizedHandler,
   uploadFile,
 } from "../services/api";
+import { shouldClearSession } from "../services/apiErrors";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "../services/session";
 import { ApiMe, ApiUser, AuthUser, ExpertArea, mapApiMe } from "../types";
 
@@ -87,13 +87,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyMe(await api.get<ApiMe>("/api/v1/users/me"));
       setSession("ready");
     } catch (e) {
-      if (e instanceof ApiError) {
-        // token vencido ou conta removida: volta para o login
+      if (shouldClearSession(e)) {
+        // 401: token vencido ou conta removida/desativada: volta para o login
         setAuthToken(null);
         await clearSessionToken();
         setSession("ready");
       } else {
-        // sem conexão: mantém a sessão salva e deixa tentar de novo
+        // sem conexão, demora ou erro do servidor (deploy, Render acordando): mantém a
+        // sessão salva e mostra "sem conexão" com o botão de tentar de novo
         setSession("offline");
       }
     }
