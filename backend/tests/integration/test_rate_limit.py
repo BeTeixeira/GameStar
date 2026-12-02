@@ -127,3 +127,24 @@ def test_client_ip_prefers_cloudflare_and_ignores_forwarded_for() -> None:
     assert client_ip(_request({})) == "10.0.0.1"
     # X-Forwarded-For pode vir do próprio cliente: não é lido aqui
     assert client_ip(_request({"X-Forwarded-For": "1.2.3.4"})) == "10.0.0.1"
+
+
+async def test_changing_x_forwarded_for_does_not_bypass_the_limit(
+    client: AsyncClient, rate_limit_on
+) -> None:
+    """T4 da auditoria: o atacante manda um X-Forwarded-For diferente a cada tentativa."""
+    email = f"alvo_{uuid.uuid4().hex[:6]}@example.com"
+    for attempt in range(login_limiter.max_calls):
+        resp = await client.post(
+            f"{API}/auth/token",
+            data={"username": email, "password": "errada123"},
+            headers={"X-Forwarded-For": f"198.51.100.{attempt}"},
+        )
+        assert resp.status_code == 401, attempt
+
+    blocked = await client.post(
+        f"{API}/auth/token",
+        data={"username": email, "password": "errada123"},
+        headers={"X-Forwarded-For": "203.0.113.250"},
+    )
+    assert blocked.status_code == 429
