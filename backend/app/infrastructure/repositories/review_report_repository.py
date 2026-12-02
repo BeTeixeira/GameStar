@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import distinct, func, or_, select
 from sqlalchemy import update as sql_update
@@ -90,7 +90,7 @@ class ReviewReportRepository(AbstractReviewReportRepository):
             .values(
                 status=status,
                 resolved_by_id=moderator_id,
-                resolved_at=datetime.now(timezone.utc),
+                resolved_at=datetime.now(UTC),
             )
             .execution_options(synchronize_session="fetch")
         )

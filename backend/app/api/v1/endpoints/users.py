@@ -6,6 +6,7 @@ from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, 
 from app.api.dependencies import AdminUser, CurrentUserFull, FollowServiceDep, UserServiceDep
 from app.core.rate_limit import client_ip, enforce, register_limiter
 from app.core.security import create_access_token
+from app.domain.models.user import UserRole
 from app.domain.schemas.follow import FollowStatus
 from app.domain.schemas.user import (
     AccountDelete,
@@ -20,7 +21,6 @@ from app.domain.schemas.user import (
     UserStatusUpdate,
     UserUpdate,
 )
-from app.domain.models.user import UserRole
 from app.infrastructure.exceptions import ConflictError, NotFoundError
 from app.infrastructure.storage import MAX_BYTES
 

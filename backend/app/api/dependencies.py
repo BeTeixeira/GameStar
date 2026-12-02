@@ -6,6 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decode_access_token
+from app.domain.interfaces.steam_store import AbstractSteamStore
 from app.domain.models.user import User, UserRole
 from app.infrastructure.database import (
     AfterCommitTask,
@@ -14,9 +15,7 @@ from app.infrastructure.database import (
     run_after_commit,
     session_scope,
 )
-from app.domain.interfaces.steam_store import AbstractSteamStore
 from app.infrastructure.push import PushSender
-from app.infrastructure.steam_store import SteamStore
 from app.infrastructure.repositories import (
     AdminStatsRepository,
     BadgeRepository,
@@ -30,6 +29,7 @@ from app.infrastructure.repositories import (
     ReviewRepository,
     UserRepository,
 )
+from app.infrastructure.steam_store import SteamStore
 from app.services import (
     AdminService,
     BadgeService,

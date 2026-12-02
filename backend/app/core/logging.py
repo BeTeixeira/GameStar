@@ -1,5 +1,6 @@
 import logging
 import sys
+
 from pythonjsonlogger import jsonlogger  # type: ignore[import-untyped]
 
 from app.core.config import settings

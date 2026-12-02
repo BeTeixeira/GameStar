@@ -4,15 +4,15 @@ Revision ID: 9aa9f14e7137
 Revises: 451188a06230
 Create Date: 2026-11-26 00:16:19.420798
 """
-from typing import Sequence, Union
-from alembic import op
-import sqlalchemy as sa
+from collections.abc import Sequence
 
+import sqlalchemy as sa
+from alembic import op
 
 revision: str = '9aa9f14e7137'
-down_revision: Union[str, None] = '451188a06230'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '451188a06230'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

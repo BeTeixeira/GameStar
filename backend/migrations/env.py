@@ -4,11 +4,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.core.config import settings
-from app.infrastructure.database import Base
-
 # Import all models so Alembic auto-detects them.
 import app.domain.models  # noqa: F401
+from app.core.config import settings
+from app.infrastructure.database import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

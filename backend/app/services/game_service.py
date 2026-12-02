@@ -1,5 +1,5 @@
-import uuid
 import logging
+import uuid
 
 from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.models.game import Game

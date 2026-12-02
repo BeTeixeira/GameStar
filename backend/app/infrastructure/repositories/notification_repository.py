@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,7 +51,7 @@ class NotificationRepository(AbstractNotificationRepository):
         if not notification or notification.user_id != user_id:
             return False
         if notification.read_at is None:
-            notification.read_at = datetime.now(timezone.utc)
+            notification.read_at = datetime.now(UTC)
             await self._session.flush()
         return True
 
@@ -59,7 +59,7 @@ class NotificationRepository(AbstractNotificationRepository):
         await self._session.execute(
             update(Notification)
             .where(Notification.user_id == user_id, Notification.read_at.is_(None))
-            .values(read_at=datetime.now(timezone.utc))
+            .values(read_at=datetime.now(UTC))
         )
         await self._session.flush()
 

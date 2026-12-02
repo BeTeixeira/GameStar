@@ -1,5 +1,5 @@
-import uuid
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
@@ -13,8 +13,8 @@ from app.domain.models.review import Review
 from app.domain.models.user import User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
-from app.services.notification_service import NotificationService
 from app.services.game_friends_service import accepted_friends
+from app.services.notification_service import NotificationService
 from app.services.profile_privacy import can_view_game_comment, comment_audience
 from app.services.review_removal import ensure_can_remove, notify_review_removed
 

@@ -1,6 +1,6 @@
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.domain.interfaces.expert_request_repository import AbstractExpertRequestRepository
 from app.domain.interfaces.user_repository import AbstractUserRepository
@@ -103,4 +103,4 @@ class ExpertRequestService:
     def _mark_decided(request: ExpertRequest, status: ExpertRequestStatus, admin: User) -> None:
         request.status = status
         request.decided_by_id = admin.id
-        request.decided_at = datetime.now(timezone.utc)
+        request.decided_at = datetime.now(UTC)

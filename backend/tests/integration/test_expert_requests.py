@@ -1,7 +1,7 @@
 """Pedidos para virar conta especialista: criação, decisão do admin e notificações."""
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -155,7 +155,7 @@ async def test_admin_lists_filters_and_gets_request(client: AsyncClient, db_sess
     first = (await client.post(REQUESTS, json=PAYLOAD, headers=first_headers)).json()["id"]
     second = (await client.post(REQUESTS, json=PAYLOAD, headers=second_headers)).json()["id"]
     older = await db_session.get(ExpertRequest, uuid.UUID(first))
-    older.created_at = datetime.now(timezone.utc) - timedelta(days=1)
+    older.created_at = datetime.now(UTC) - timedelta(days=1)
     await db_session.flush()
     await client.post(f"{REQUESTS}/{first}/approve", headers=admin)
 

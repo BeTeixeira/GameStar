@@ -4,15 +4,15 @@ Revision ID: b997df60e5ba
 Revises: bc3d32b46849
 Create Date: 2026-10-27 16:07:49.837318
 """
-from typing import Sequence, Union
-from alembic import op
-import sqlalchemy as sa
+from collections.abc import Sequence
 
+import sqlalchemy as sa
+from alembic import op
 
 revision: str = 'b997df60e5ba'
-down_revision: Union[str, None] = 'bc3d32b46849'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = 'bc3d32b46849'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

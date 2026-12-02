@@ -4,15 +4,15 @@ Revision ID: 451188a06230
 Revises: fb2510d0f8f1
 Create Date: 2026-10-27 16:31:05.720286
 """
-from typing import Sequence, Union
-from alembic import op
-import sqlalchemy as sa
+from collections.abc import Sequence
 
+import sqlalchemy as sa
+from alembic import op
 
 revision: str = '451188a06230'
-down_revision: Union[str, None] = 'fb2510d0f8f1'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = 'fb2510d0f8f1'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

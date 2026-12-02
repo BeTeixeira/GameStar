@@ -5,7 +5,7 @@ banco (make_expert), já que o fluxo de criação de especialista ainda vai ser 
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -200,7 +200,7 @@ async def test_expert_lists_followers(client: AsyncClient, db_session: AsyncSess
     await client.post(f"{API}/users/{expert_id}/follow", headers=first_headers)
     await client.post(f"{API}/users/{expert_id}/follow", headers=second_headers)
     older = await db_session.get(Follow, (uuid.UUID(first_id), uuid.UUID(expert_id)))
-    older.created_at = datetime.now(timezone.utc) - timedelta(days=1)
+    older.created_at = datetime.now(UTC) - timedelta(days=1)
     await db_session.flush()
 
     resp = await client.get(f"{API}/users/me/followers", headers=expert_headers)
