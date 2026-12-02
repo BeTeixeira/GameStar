@@ -21,19 +21,28 @@ engine = create_async_engine(
     **({"connect_args": {"check_same_thread": False}} if _is_sqlite else {}),
 )
 
-def enable_sqlite_foreign_keys(async_engine: AsyncEngine) -> None:
-    """SQLite vem com FOREIGN KEY desligado: sem isso, ON DELETE CASCADE não roda
-    (ex: excluir uma conta deixaria amizades e itens da lista órfãos)."""
+def configure_sqlite(async_engine: AsyncEngine) -> None:
+    """Ajustes do SQLite (testes e modo demonstração); o Postgres já se comporta assim."""
 
     @event.listens_for(async_engine.sync_engine, "connect")
     def _on_connect(dbapi_connection, _record) -> None:  # type: ignore[no-untyped-def]
+        # SQLite vem com FOREIGN KEY desligado: sem isso, ON DELETE CASCADE não roda
+        # (ex: excluir uma conta deixaria amizades e itens da lista órfãos)
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+        # O driver sqlite3 abre a transação sozinho e não antes de um SAVEPOINT: o
+        # RELEASE de um begin_nested() gravava de vez. Desliga isso e o SQLAlchemy
+        # passa a abrir a transação (BEGIN abaixo), como no Postgres.
+        dbapi_connection.isolation_level = None
+
+    @event.listens_for(async_engine.sync_engine, "begin")
+    def _on_begin(conn) -> None:  # type: ignore[no-untyped-def]
+        conn.exec_driver_sql("BEGIN")
 
 
 if _is_sqlite:
-    enable_sqlite_foreign_keys(engine)
+    configure_sqlite(engine)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
