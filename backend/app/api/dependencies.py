@@ -7,7 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decode_access_token
 from app.domain.models.user import User, UserRole
-from app.infrastructure.database import get_db_session
+from app.infrastructure.database import (
+    AfterCommitTask,
+    AsyncSessionLocal,
+    get_db_session,
+    run_after_commit,
+    session_scope,
+)
 from app.domain.interfaces.steam_store import AbstractSteamStore
 from app.infrastructure.push import PushSender
 from app.infrastructure.steam_store import SteamStore
@@ -49,7 +55,12 @@ DbSession = Annotated[AsyncSession, Depends(get_db_session)]
 
 
 def get_user_service(session: DbSession) -> UserService:
-    return UserService(UserRepository(session), friendships=FriendshipRepository(session))
+    def defer(task: AfterCommitTask) -> None:
+        run_after_commit(session, task)
+
+    return UserService(
+        UserRepository(session), friendships=FriendshipRepository(session), defer=defer
+    )
 
 
 def get_game_service(session: DbSession) -> GameService:
@@ -80,8 +91,22 @@ def get_badge_service(session: DbSession) -> BadgeService:
     return BadgeService(BadgeRepository(session), UserRepository(session))
 
 
+async def _delete_dead_push_tokens(tokens: list[str]) -> None:
+    """Roda depois da resposta (o push sai em segundo plano): usa uma sessão própria."""
+    async with session_scope(AsyncSessionLocal) as session:
+        await NotificationRepository(session).delete_tokens(tokens)
+
+
 def get_notification_service(session: DbSession) -> NotificationService:
-    return NotificationService(NotificationRepository(session), PushSender())
+    def defer(task: AfterCommitTask) -> None:
+        run_after_commit(session, task)
+
+    return NotificationService(
+        NotificationRepository(session),
+        PushSender(),
+        defer=defer,
+        clean_dead_tokens=_delete_dead_push_tokens,
+    )
 
 
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]

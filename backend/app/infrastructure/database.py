@@ -1,4 +1,6 @@
-from collections.abc import AsyncGenerator, AsyncIterator
+import asyncio
+import logging
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from sqlalchemy import event
@@ -55,6 +57,42 @@ class Base(DeclarativeBase):
     pass
 
 
+logger = logging.getLogger(__name__)
+
+AfterCommitTask = Callable[[], Awaitable[None]]
+_AFTER_COMMIT = "after_commit_tasks"
+# Referências das tarefas em andamento (sem isso o asyncio pode descartá-las no meio)
+_background: set["asyncio.Task[None]"] = set()
+
+
+def run_after_commit(session: AsyncSession, task: AfterCommitTask) -> None:
+    """Agenda `task` para depois que a requisição gravar (ex.: push, apagar arquivo).
+    Roda em segundo plano, sem segurar a resposta; se a requisição falhar, não roda."""
+    session.info.setdefault(_AFTER_COMMIT, []).append(task)
+
+
+async def _run_safely(task: AfterCommitTask) -> None:
+    try:
+        await task()
+    except Exception:
+        # tarefa de segundo plano nunca derruba nada: só fica no log (e no Sentry)
+        logger.exception("Background task failed")
+
+
+def start_after_commit_tasks(session: AsyncSession) -> None:
+    """Dispara o que foi agendado com run_after_commit (chamado logo após o commit)."""
+    for task in session.info.pop(_AFTER_COMMIT, []):
+        running = asyncio.create_task(_run_safely(task))
+        _background.add(running)
+        running.add_done_callback(_background.discard)
+
+
+async def wait_for_background_tasks() -> None:
+    """Espera as tarefas em segundo plano (testes e desligamento da API)."""
+    while _background:
+        await asyncio.gather(*list(_background))
+
+
 @asynccontextmanager
 async def session_scope(
     factory: async_sessionmaker[AsyncSession],
@@ -66,8 +104,10 @@ async def session_scope(
             yield session
             await session.commit()
         except Exception:
+            session.info.pop(_AFTER_COMMIT, None)  # nada gravado: nada de push
             await session.rollback()
             raise
+        start_after_commit_tasks(session)
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:

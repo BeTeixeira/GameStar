@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 
 from app.core.config import settings
 from app.domain.interfaces.notification_repository import AbstractNotificationRepository
@@ -17,12 +18,29 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-class NotificationService:
-    """Guarda avisos no app e, se possível, também envia push. Push nunca quebra a ação."""
+Task = Callable[[], Awaitable[None]]
 
-    def __init__(self, repository: AbstractNotificationRepository, push_sender: PushSender) -> None:
+
+class NotificationService:
+    """Guarda avisos no app e, se possível, também envia push. Push nunca quebra a ação.
+
+    defer: agenda o envio para depois que a requisição gravar (sem segurar a resposta).
+    clean_dead_tokens: apaga tokens de aparelhos desinstalados numa sessão própria
+    (a da requisição já terminou quando o push sai). Sem eles, envia na hora (scripts).
+    """
+
+    def __init__(
+        self,
+        repository: AbstractNotificationRepository,
+        push_sender: PushSender,
+        *,
+        defer: Callable[[Task], None] | None = None,
+        clean_dead_tokens: Callable[[list[str]], Awaitable[None]] | None = None,
+    ) -> None:
         self._repo = repository
         self._push = push_sender
+        self._defer = defer
+        self._clean_dead_tokens = clean_dead_tokens
 
     async def notify(
         self,
@@ -42,8 +60,17 @@ class NotificationService:
         tokens = await self._repo.list_tokens(user_id)
         if not tokens:
             return
-        dead_tokens = await self._push.send(tokens, title, body, data or {})
-        await self._repo.delete_tokens(dead_tokens)
+        if self._defer is None:
+            dead_tokens = await self._push.send(tokens, title, body, data or {})
+            await self._repo.delete_tokens(dead_tokens)
+            return
+
+        async def send_push() -> None:
+            dead = await self._push.send(tokens, title, body, data or {})
+            if dead and self._clean_dead_tokens is not None:
+                await self._clean_dead_tokens(dead)
+
+        self._defer(send_push)
 
     async def list_for_user(
         self, user_id: uuid.UUID, *, skip: int = 0, limit: int = 20

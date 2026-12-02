@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.domain.models.notification import PushToken
+from app.infrastructure.database import start_after_commit_tasks, wait_for_background_tasks
 from app.infrastructure.push import PushSender
 from tests.integration.helpers import API, make_expert, register_and_login
 
@@ -135,6 +136,12 @@ async def test_push_failure_does_not_break_action(
 
     resp = await client.post(f"{API}/users/{expert_id}/follow", headers=fan_headers)
     assert resp.status_code == 200, resp.text
+    assert calls == []  # o push só sai depois de gravar (test_push_after_commit.py)
+
+    # na suíte a sessão nunca é gravada de verdade: simula o fim da requisição
+    start_after_commit_tasks(db_session)
+    await wait_for_background_tasks()
+
     items = (await client.get(f"{API}/notifications", headers=expert_headers)).json()
     assert len(items) == 1
     assert len(calls) == 1

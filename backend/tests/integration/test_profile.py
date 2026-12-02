@@ -5,6 +5,7 @@ from pathlib import Path
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infrastructure.database import start_after_commit_tasks, wait_for_background_tasks
 from tests.integration.helpers import API, PASSWORD, create_game, make_admin, register_and_login
 
 # Imagens mínimas válidas (cabeçalhos reais de cada formato)
@@ -102,7 +103,16 @@ async def test_change_password(client: AsyncClient) -> None:
     assert new.status_code == 200
 
 
-async def test_avatar_and_banner_upload(client: AsyncClient, upload_dir: Path) -> None:
+async def _finish_request(db_session: AsyncSession) -> None:
+    """Na suíte a sessão nunca é gravada de verdade: simula o fim da requisição, quando
+    os arquivos antigos são apagados (test_images_after_commit.py)."""
+    start_after_commit_tasks(db_session)
+    await wait_for_background_tasks()
+
+
+async def test_avatar_and_banner_upload(
+    client: AsyncClient, db_session: AsyncSession, upload_dir: Path
+) -> None:
     _, headers = await register_and_login(client, "fotos")
 
     # GIF vai como está (continua animado) e ganha extensão pelo conteúdo, não pelo nome
@@ -129,11 +139,13 @@ async def test_avatar_and_banner_upload(client: AsyncClient, upload_dir: Path) -
         f"{API}/users/me/avatar", files={"file": ("f.png", PNG, "image/png")}, headers=headers
     )
     assert resp.json()["avatar_url"].endswith(".png")
+    await _finish_request(db_session)
     assert not saved.exists()
 
     resp = await client.delete(f"{API}/users/me/avatar", headers=headers)
     assert resp.status_code == 200
     assert resp.json()["avatar_url"] is None
+    await _finish_request(db_session)
     assert list((upload_dir / "avatars").iterdir()) == []
 
 
@@ -199,4 +211,5 @@ async def test_delete_own_account(
     assert resp.json() == []
     resp = await client.get(f"{API}/friends", headers=friend_headers)
     assert resp.json() == []
+    await _finish_request(db_session)
     assert list((upload_dir / "avatars").iterdir()) == []

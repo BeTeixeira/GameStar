@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 
 from app.core.security import hash_password, verify_password
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
@@ -24,10 +25,29 @@ class UserService:
         repository: AbstractUserRepository,
         storage: ImageStorage | None = None,
         friendships: AbstractFriendshipRepository | None = None,
+        defer: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
     ) -> None:
+        """defer: agenda tarefas para depois que a requisição gravar (apagar imagens)."""
         self._repo = repository
         self._storage = storage or default_image_storage()
         self._friendships = friendships
+        self._defer = defer
+
+    async def _delete_images_after_commit(self, *urls: str | None) -> None:
+        """Apaga do armazenamento só depois de gravar: se o banco falhar, a conta não
+        fica apontando para uma imagem que já não existe."""
+        to_delete = [url for url in urls if url]
+        if not to_delete:
+            return
+
+        async def delete_files() -> None:
+            for url in to_delete:
+                await self._storage.delete(url)
+
+        if self._defer is None:
+            await delete_files()  # scripts e testes de unidade: na hora
+        else:
+            self._defer(delete_files)
 
     async def get_user_or_none(self, user_id: uuid.UUID) -> User | None:
         return await self._repo.get_by_id(user_id)
@@ -123,9 +143,9 @@ class UserService:
 
     async def delete_user(self, user_id: uuid.UUID) -> None:
         user = await self.get_user(user_id)
-        await self._storage.delete(user.avatar_url)
-        await self._storage.delete(user.banner_url)
+        avatar, banner = user.avatar_url, user.banner_url
         await self._repo.delete(user)
+        await self._delete_images_after_commit(avatar, banner)
         logger.info("User deleted: id=%s", user_id)
 
     # ── Ações de admin ─────────────────────────────────────
@@ -200,10 +220,12 @@ class UserService:
         field = "avatar_url" if kind == "avatars" else "banner_url"
         old = getattr(user, field)
         updated = await self._repo.set_field(user, field, url)
-        await self._storage.delete(old)
+        await self._delete_images_after_commit(old)
         return updated
 
     async def remove_image(self, user: User, kind: ImageKind) -> User:
         field = "avatar_url" if kind == "avatars" else "banner_url"
-        await self._storage.delete(getattr(user, field))
-        return await self._repo.set_field(user, field, None)
+        old = getattr(user, field)
+        updated = await self._repo.set_field(user, field, None)
+        await self._delete_images_after_commit(old)
+        return updated

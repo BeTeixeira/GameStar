@@ -1,8 +1,7 @@
+import asyncio
 import logging
-
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
-
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
@@ -15,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.infrastructure.database import get_db_session
+from app.infrastructure.database import get_db_session, wait_for_background_tasks
 from app.infrastructure.exceptions import (
     BadRequestError,
     ConflictError,
@@ -42,6 +41,11 @@ if settings.sentry_dsn:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger.info("Starting up Gamestar API — env=%s", settings.app_env)
     yield
+    # pushes e limpezas em segundo plano terminam antes de desligar (deploy no Render)
+    try:
+        await asyncio.wait_for(wait_for_background_tasks(), timeout=10)
+    except TimeoutError:
+        logger.warning("Background tasks still running at shutdown.")
     logger.info("Shutting down Gamestar API.")
 
 
