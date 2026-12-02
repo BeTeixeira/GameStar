@@ -2,7 +2,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, verify_password_async
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
 from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
@@ -134,7 +134,7 @@ class UserService:
         e-mail (celular desbloqueado ou token roubado não bastam); admin não precisa."""
         user = await self.get_user(user_id)
         if requester is not None and requester.id == user.id:
-            self._check_email_change_password(user, data)
+            await self._check_email_change_password(user, data)
         self._check_expert_fields(user, data)
         await self._check_unique(user, data)
         updated = await self._repo.update(user, data)
@@ -190,27 +190,27 @@ class UserService:
     # ── Conta do próprio usuário (/users/me) ──────────────
 
     @staticmethod
-    def _check_email_change_password(user: User, data: UserUpdate) -> None:
+    async def _check_email_change_password(user: User, data: UserUpdate) -> None:
         if not data.email or data.email == user.email.lower():
             return
         if not data.current_password:
             raise BadRequestError("Current password is required to change the email.")
-        if not verify_password(data.current_password, user.hashed_password):
+        if not await verify_password_async(data.current_password, user.hashed_password):
             raise BadRequestError("Current password is incorrect.")
 
     async def change_password(self, user: User, current: str, new: str) -> User:
         """Troca a senha e aumenta a versão da sessão: os outros aparelhos saem."""
-        if not verify_password(current, user.hashed_password):
+        if not await verify_password_async(current, user.hashed_password):
             raise BadRequestError("Current password is incorrect.")
-        if verify_password(new, user.hashed_password):
+        if await verify_password_async(new, user.hashed_password):
             raise BadRequestError("New password must be different from the current one.")
-        await self._repo.set_password(user, hash_password(new))
+        await self._repo.set_password(user, await hash_password_async(new))
         updated = await self._repo.set_field(user, "token_version", user.token_version + 1)
         logger.info("Password changed: id=%s", user.id)
         return updated
 
     async def delete_own_account(self, user: User, password: str) -> None:
-        if not verify_password(password, user.hashed_password):
+        if not await verify_password_async(password, user.hashed_password):
             raise BadRequestError("Password is incorrect.")
         await self.delete_user(user.id)
 
