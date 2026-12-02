@@ -21,6 +21,7 @@ export type ProfileUpdate = Partial<{
   notify_comments: boolean;
   notify_recommendations: boolean;
   private_profile: boolean;
+  hide_game_comments: boolean;
   // Só conta especialista (a API recusa para conta normal)
   company: string;
   expertise_area: ExpertArea;

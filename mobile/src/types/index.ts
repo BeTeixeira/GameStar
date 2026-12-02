@@ -34,6 +34,7 @@ export type AuthUser = {
   notifyComments: boolean;
   notifyRecommendations: boolean;
   privateProfile: boolean;
+  hideGameComments: boolean; // só vale com privateProfile
   // Conta especialista (company e expertiseArea só existem para ela)
   accountType: AccountType;
   company: string | null;
@@ -56,6 +57,7 @@ export type ApiMe = {
   notify_comments: boolean;
   notify_recommendations: boolean;
   private_profile: boolean;
+  hide_game_comments?: boolean; // APIs antigas não mandam
   account_type: AccountType;
   company: string | null;
   expertise_area: ExpertArea | null;
@@ -77,6 +79,7 @@ export function mapApiMe(u: ApiMe): AuthUser {
     notifyComments: u.notify_comments,
     notifyRecommendations: u.notify_recommendations,
     privateProfile: u.private_profile,
+    hideGameComments: u.hide_game_comments ?? false,
     accountType: u.account_type ?? "normal",
     company: u.company,
     expertiseArea: u.expertise_area,
@@ -154,7 +157,12 @@ export type ApiPublicProfile = {
   is_active: boolean | null;
   is_muted: boolean | null;
   deactivated_by_role: string | null;
+  // true = perfil privado e você não é amigo: bio e comentários escondidos (APIs antigas não mandam)
+  content_hidden?: boolean;
 };
+
+// Item de GET /api/v1/reviews/game/{id}/ratings: só a nota (escala 1–10), sem o autor
+export type ApiGameRating = { rating: number; is_expert: boolean };
 
 // Resposta de POST/DELETE /api/v1/users/{id}/follow
 export type ApiFollowStatus = {

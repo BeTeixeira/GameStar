@@ -102,12 +102,42 @@ export default function Perfil() {
   const [notifyComments, setNotifyComments] = useState(user?.notifyComments ?? true);
   const [notifyRecommendations, setNotifyRecommendations] = useState(user?.notifyRecommendations ?? false);
   const [privateProfile, setPrivateProfile] = useState(user?.privateProfile ?? false);
+  const [hideGameComments, setHideGameComments] = useState(user?.hideGameComments ?? false);
   // Conta especialista: empresa e área de atuação
   const [company, setCompany] = useState(user?.company ?? "");
   const [expertiseArea, setExpertiseArea] = useState<ExpertArea | null>(user?.expertiseArea ?? null);
   const [profileErrors, setProfileErrors] = useState<{ username?: string; email?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  // Os switches de privacidade salvam na hora (sem esperar "Salvar alterações")
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [privacyMessage, setPrivacyMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  const savePrivacy = async (nextPrivate: boolean, nextHide: boolean) => {
+    const previous = { privateProfile, hideGameComments };
+    // a opção dos jogos só vale com o perfil privado: desligar o privado desliga ela também
+    const hide = nextPrivate && nextHide;
+    setPrivateProfile(nextPrivate);
+    setHideGameComments(hide);
+    setPrivacyMessage(null);
+    setSavingPrivacy(true);
+    try {
+      await updateProfile({ private_profile: nextPrivate, hide_game_comments: hide });
+      // TEXTO EDITÁVEL
+      const text = !nextPrivate
+        ? "Seu perfil está público."
+        : hide
+          ? "Perfil privado ativado. Seus comentários nos jogos também estão escondidos."
+          : "Perfil privado ativado.";
+      setPrivacyMessage({ ok: true, text });
+    } catch (e) {
+      setPrivateProfile(previous.privateProfile);
+      setHideGameComments(previous.hideGameComments);
+      setPrivacyMessage({ ok: false, text: friendlyError(e) });
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   // ---------- senha ----------
   const [currentPassword, setCurrentPassword] = useState("");
@@ -187,6 +217,7 @@ export default function Perfil() {
         notify_comments: notifyComments,
         notify_recommendations: notifyRecommendations,
         private_profile: privateProfile,
+        hide_game_comments: privateProfile && hideGameComments,
         // Só conta especialista (a API recusa esses campos para conta normal)
         ...(isExpert ? { company: company.trim() } : {}),
         ...(isExpert && expertiseArea ? { expertise_area: expertiseArea } : {}),
@@ -465,11 +496,36 @@ export default function Perfil() {
         {/* "Perfil privado": removido para a conta especialista (perfil sempre público) */}
         {!isExpert && (
           <SectionCard title="Privacidade" icon="shield-checkmark-outline">
+            {/* TEXTO EDITÁVEL */}
             <SwitchRow
-              label="Perfil privado (só amigos veem minha lista)"
+              label="Perfil privado"
               value={privateProfile}
-              onChange={setPrivateProfile}
+              onChange={(value) => savePrivacy(value, hideGameComments)}
+              disabled={savingPrivacy}
             />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              Quem não é seu amigo não vê sua bio nem os comentários do seu perfil. Foto, fundo,
+              nome e badges continuam aparecendo.
+            </Text>
+            {/* TEXTO EDITÁVEL */}
+            <SwitchRow
+              label="Esconder também meus comentários nas páginas de jogos"
+              value={privateProfile && hideGameComments}
+              onChange={(value) => savePrivacy(true, value)}
+              disabled={!privateProfile || savingPrivacy}
+            />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              {privateProfile
+                ? "Seus comentários somem dos jogos e do feed para quem não é seu amigo. Sua nota continua contando na média do jogo."
+                : "Ligue o perfil privado para usar esta opção."}
+            </Text>
+            {privacyMessage && (
+              <Text style={[styles.helper, { color: privacyMessage.ok ? colors.accent : colors.danger }]}>
+                {privacyMessage.text}
+              </Text>
+            )}
           </SectionCard>
         )}
 
@@ -622,14 +678,17 @@ function Stat({ value, label }: { value: number | string; label: string }) {
   );
 }
 
-function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+type SwitchRowProps = { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean };
+
+function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps) {
   const { colors } = useAppTheme();
   return (
-    <View style={styles.switchRow}>
+    <View style={[styles.switchRow, disabled && { opacity: 0.5 }]}>
       <Text style={{ flex: 1, fontSize: 12, color: colors.textPrimary, marginRight: 10 }}>{label}</Text>
       <Switch
         value={value}
         onValueChange={onChange}
+        disabled={disabled}
         trackColor={{ false: colors.cardBorder, true: colors.accent }}
         thumbColor="#FFFFFF"
       />
