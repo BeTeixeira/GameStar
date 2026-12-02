@@ -11,6 +11,7 @@ import GameCard from "./GameCard";
 import GameGridCard from "./GameGridCard";
 import { CatalogLayout, loadCatalogLayout, saveCatalogLayout } from "../services/preferences";
 import SearchBar from "./SearchBar";
+import { searchGames } from "../utils/gameSearch";
 import FilterPills from "./FilterPills";
 import BottomTabs from "./BottomTabs";
 import { useLibrary } from "../context/LibraryContext";
@@ -70,16 +71,10 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   }, [games]);
 
   const filteredGames = useMemo(() => {
-    const q = query.trim().toLowerCase();
     let base = expert && filter === "nao_analisados" ? games.filter((g) => !myReviewFor(g.id)) : games;
     if (genre !== ALL_GENRES) base = base.filter((g) => gameGenres(g).includes(genre));
-    if (!q) return base;
-    return base.filter(
-      (g) =>
-        g.title.toLowerCase().includes(q) ||
-        g.developer.toLowerCase().includes(q) ||
-        g.genre.toLowerCase().includes(q)
-    );
+    // sigla, palavras fora de ordem, sem acento e erro de digitação (src/utils/gameSearch.ts)
+    return searchGames(base, query);
   }, [games, query, expert, filter, myReviewFor, genre]);
 
   // Na grade, um número ímpar de jogos deixaria o último card com a largura toda:

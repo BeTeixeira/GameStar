@@ -8,6 +8,7 @@ import { api } from "../../services/api";
 import { Game } from "../../types";
 import { confirmAction } from "../../utils/confirm";
 import SearchBar from "../SearchBar";
+import { searchGames } from "../../utils/gameSearch";
 
 // Aba "Jogos" do painel do admin: lista o catálogo, abre o formulário
 // (src/app/admin/jogo.tsx) para criar/editar e exclui jogos.
@@ -18,11 +19,8 @@ export default function GamesAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return games;
-    return games.filter((g) => g.title.toLowerCase().includes(q) || g.developer.toLowerCase().includes(q));
-  }, [games, query]);
+  // mesma busca do catálogo (sigla, sem acento, erro de digitação)
+  const filtered = useMemo(() => searchGames(games, query), [games, query]);
 
   const deleteGame = (game: Game) =>
     confirmAction(`Excluir "${game.title}"? As avaliações desse jogo também serão apagadas.`, async () => {
