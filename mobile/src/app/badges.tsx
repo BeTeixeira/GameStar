@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
 import Screen from "../components/Screen";
 import BackBar from "../components/BackBar";
 import SectionCard from "../components/SectionCard";
@@ -14,7 +15,8 @@ import { BADGES, Badge } from "../data/badges";
 // MINHAS BADGES — rota "/badges" (aberta pelo Perfil).
 // Mostra todas as badges (as que a conta tem coloridas, as outras em cinza),
 // deixa escolher até 6 para o perfil e salvar. Com mudanças não salvas, uma barra presa
-// no rodapé (Cancelar / Salvar) acompanha a rolagem. As que faltam podem ser
+// no rodapé (Cancelar / Salvar) acompanha a rolagem; salvar volta para a tela anterior.
+// As que faltam podem ser
 // resgatadas aqui mesmo ou na Loja (fase de testes: grátis). Tocar numa badge abre o pop-up
 // com nome, status, preço, período e como desbloquear.
 
@@ -27,13 +29,12 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 const sameSlots = (a: Slots, b: Slots) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Quanto tempo a confirmação "Badges salvas" fica na barra antes de ela sumir
-const SAVED_NOTICE_MS = 2500;
 // Espaço no fim da lista para a barra não cobrir as últimas badges
 const BAR_SPACE = 110;
 
 export default function BadgesScreen() {
   const { colors } = useAppTheme();
+  const router = useRouter();
   const { owned, slots: savedSlots, saveSlots, redeem } = useBadges();
 
   const [draft, setDraft] = useState<Slots>(savedSlots); // escolha ainda não salva
@@ -42,15 +43,8 @@ export default function BadgesScreen() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [redeeming, setRedeeming] = useState(false);
-  // Resultado do Salvar, mostrado na própria barra (quem salvou pode estar lá embaixo)
+  // Erro ao salvar, mostrado na própria barra (quem salvou pode estar lá embaixo)
   const [barNotice, setBarNotice] = useState<{ text: string; ok: boolean } | null>(null);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    },
-    []
-  );
 
   // As badges equipadas chegam da API depois que a tela abre: atualiza a escolha quando elas mudam.
   useEffect(() => setDraft(savedSlots), [savedSlots]);
@@ -100,23 +94,22 @@ export default function BadgesScreen() {
     }
   }
 
-  function showBarNotice(notice: { text: string; ok: boolean }) {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    setBarNotice(notice);
-    // a confirmação some sozinha; o erro fica até a pessoa tentar de novo ou cancelar
-    if (notice.ok) noticeTimer.current = setTimeout(() => setBarNotice(null), SAVED_NOTICE_MS);
+  // Salvou: volta para a tela de onde a pessoa veio (sem histórico, vai para o Perfil)
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/perfil");
   }
 
   async function save() {
     setSaving(true);
     setMessage(null);
+    setBarNotice(null);
     try {
       await saveSlots(draft);
-      // TEXTO EDITÁVEL
-      showBarNotice({ ok: true, text: "Badges salvas no seu perfil." });
+      goBack();
     } catch {
-      // TEXTO EDITÁVEL
-      showBarNotice({ ok: false, text: "Não foi possível salvar. Tente de novo." });
+      // TEXTO EDITÁVEL — o erro fica na barra até a pessoa tentar de novo ou cancelar
+      setBarNotice({ ok: false, text: "Não foi possível salvar. Tente de novo." });
     } finally {
       setSaving(false);
     }
