@@ -1,11 +1,15 @@
 import enum
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
+
+if TYPE_CHECKING:  # só para o mypy: em tempo de execução seria import circular
+    from app.domain.models.user import User
 
 
 class FriendshipStatus(str, enum.Enum):

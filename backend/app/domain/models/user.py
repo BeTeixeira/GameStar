@@ -1,11 +1,15 @@
 import enum
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
+
+if TYPE_CHECKING:  # só para o mypy: em tempo de execução seria import circular
+    from app.domain.models.review import Review
 
 
 class UserRole(str, enum.Enum):

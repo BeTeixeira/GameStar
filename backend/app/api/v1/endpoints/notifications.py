@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from app.api.dependencies import CurrentUserFull, NotificationServiceDep
+from app.domain.models.notification import Notification
 from app.domain.schemas.notification import (
     NotificationResponse,
     PushTokenRegister,
@@ -20,7 +21,7 @@ async def list_notifications(
     service: NotificationServiceDep,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-) -> list[NotificationResponse]:
+) -> list[Notification]:
     return await service.list_for_user(current_user.id, skip=skip, limit=limit)
 
 

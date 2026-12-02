@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from pythonjsonlogger import jsonlogger  # type: ignore[import-untyped]
+from pythonjsonlogger import jsonlogger
 
 from app.core.config import settings
 
@@ -11,9 +11,11 @@ def configure_logging() -> None:
 
     handler = logging.StreamHandler(sys.stdout)
 
+    formatter: logging.Formatter
     if settings.log_json:
         # Structured JSON — consumed natively by CloudWatch / GCP Cloud Logging.
-        formatter = jsonlogger.JsonFormatter(
+        # (a python-json-logger 2.x não tem tipos no construtor)
+        formatter = jsonlogger.JsonFormatter(  # type: ignore[no-untyped-call]
             fmt="%(asctime)s %(name)s %(levelname)s %(message)s",
             datefmt="%Y-%m-%dT%H:%M:%SZ",
         )

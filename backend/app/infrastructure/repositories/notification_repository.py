@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +19,7 @@ class NotificationRepository(AbstractNotificationRepository):
         type: NotificationType,
         title: str,
         body: str,
-        data: dict | None,
+        data: dict[str, Any] | None,
     ) -> Notification:
         notification = Notification(user_id=user_id, type=type, title=title, body=body, data=data)
         self._session.add(notification)

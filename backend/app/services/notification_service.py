@@ -1,6 +1,9 @@
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from typing import cast
+
+from sqlalchemy import String
 
 from app.core.config import settings
 from app.domain.interfaces.notification_repository import AbstractNotificationRepository
@@ -10,8 +13,8 @@ from app.infrastructure.push import PushSender
 
 logger = logging.getLogger(__name__)
 
-TITLE_MAX = Notification.__table__.c.title.type.length
-BODY_MAX = Notification.__table__.c.body.type.length
+TITLE_MAX = cast(String, Notification.__table__.c.title.type).length or 120
+BODY_MAX = cast(String, Notification.__table__.c.body.type).length or 300
 
 
 def _clip(text: str, limit: int) -> str:

@@ -1,4 +1,4 @@
-from sqlalchemy import distinct, false, func, select, true
+from sqlalchemy import Select, distinct, false, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.admin_stats_repository import (
@@ -18,8 +18,8 @@ class AdminStatsRepository(AbstractAdminStatsRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def _count(self, statement) -> int:
-        return (await self._session.execute(statement)).scalar_one()
+    async def _count(self, statement: Select[tuple[int]]) -> int:
+        return int((await self._session.execute(statement)).scalar_one())
 
     async def counts(self) -> StatsCounts:
         users = select(func.count()).select_from(User)

@@ -29,6 +29,13 @@ class FeedResult:
     has_more: bool
 
 
+def _game_id(entry: FeedEntry) -> uuid.UUID | None:
+    """Jogo da tela: o do comentário ou o do convite para avaliar."""
+    if entry.review is not None:
+        return entry.review.game_id
+    return entry.game.id if entry.game is not None else None
+
+
 class FeedService:
     """Feed estilo Reels: comentários sorteados por uma semente que o app escolhe.
 
@@ -66,15 +73,12 @@ class FeedService:
 
     async def _attach_ratings(self, entries: list[FeedEntry]) -> None:
         """Nota do jogo de cada tela (a mesma da página do jogo)."""
-        game_ids = [
-            entry.review.game_id if entry.review is not None else entry.game.id
-            for entry in entries
-            if entry.review is not None or entry.game is not None
-        ]
+        game_ids = [gid for entry in entries if (gid := _game_id(entry)) is not None]
         summaries = await self._reviews.rating_summaries(game_ids)
         for entry in entries:
-            game_id = entry.review.game_id if entry.review is not None else entry.game.id
-            entry.rating = summaries.get(game_id, GameRatingSummary())
+            game_id = _game_id(entry)
+            if game_id is not None:
+                entry.rating = summaries.get(game_id, GameRatingSummary())
 
     async def _with_invites(
         self,

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -11,7 +12,7 @@ class NotificationResponse(BaseModel):
     type: NotificationType
     title: str
     body: str
-    data: dict | None
+    data: dict[str, Any] | None
     read_at: datetime | None
     created_at: datetime
 

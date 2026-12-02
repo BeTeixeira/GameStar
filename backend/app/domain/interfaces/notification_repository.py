@@ -1,5 +1,6 @@
 import uuid
 from abc import ABC, abstractmethod
+from typing import Any
 
 from app.domain.models.notification import Notification, NotificationType
 
@@ -12,7 +13,7 @@ class AbstractNotificationRepository(ABC):
         type: NotificationType,
         title: str,
         body: str,
-        data: dict | None,
+        data: dict[str, Any] | None,
     ) -> Notification: ...
 
     @abstractmethod

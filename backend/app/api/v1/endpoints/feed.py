@@ -22,24 +22,27 @@ async def get_feed(
     invites: bool = Query(True, description="Intercala convites para avaliar jogos"),
 ) -> FeedPage:
     result = await service.get_page(current_user, seed=seed, page=page, invites=invites)
-    items = [
-        FeedItem(
-            kind="review",
-            review=to_review_response(entry.review),
-            game_rating=_rating(entry.rating),
-        )
-        if entry.review is not None
-        else FeedItem(
-            kind="invite",
-            game=FeedInviteGame(
-                id=entry.game.id,
-                title=entry.game.title,
-                cover_image_url=entry.game.cover_image_url,
-                review_count=entry.review_count,
-            ),
-            game_rating=_rating(entry.rating),
-        )
-        for entry in result.entries
-        if entry.review is not None or entry.game is not None
-    ]
+    items: list[FeedItem] = []
+    for entry in result.entries:
+        if entry.review is not None:
+            items.append(
+                FeedItem(
+                    kind="review",
+                    review=to_review_response(entry.review),
+                    game_rating=_rating(entry.rating),
+                )
+            )
+        elif entry.game is not None:
+            items.append(
+                FeedItem(
+                    kind="invite",
+                    game=FeedInviteGame(
+                        id=entry.game.id,
+                        title=entry.game.title,
+                        cover_image_url=entry.game.cover_image_url,
+                        review_count=entry.review_count,
+                    ),
+                    game_rating=_rating(entry.rating),
+                )
+            )
     return FeedPage(items=items, has_more=result.has_more)

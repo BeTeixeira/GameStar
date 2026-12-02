@@ -52,7 +52,7 @@ def _cover_url(assets: dict[str, Any]) -> str | None:
     url_format = assets.get("asset_url_format")
     if not filename or not url_format:
         return None
-    return STEAM_CDN + url_format.replace("${FILENAME}", filename)
+    return STEAM_CDN + str(url_format).replace("${FILENAME}", str(filename))
 
 
 def _release_date(release: dict[str, Any]) -> date | None:

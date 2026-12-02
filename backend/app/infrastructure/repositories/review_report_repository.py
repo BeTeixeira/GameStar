@@ -1,8 +1,10 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any, cast
 
 from sqlalchemy import distinct, func, or_, select
 from sqlalchemy import update as sql_update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.review_report_repository import AbstractReviewReportRepository
@@ -94,4 +96,4 @@ class ReviewReportRepository(AbstractReviewReportRepository):
             )
             .execution_options(synchronize_session="fetch")
         )
-        return result.rowcount
+        return int(cast("CursorResult[Any]", result).rowcount)
