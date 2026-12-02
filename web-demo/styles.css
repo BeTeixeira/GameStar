@@ -17,8 +17,8 @@
   --green: #34d399;
   --red: #f87171;
   --radius: 14px;
-  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -267,6 +267,20 @@ textarea.input { height: 84px; padding: 12px 14px; resize: none; }
 .private-box {
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px; text-align: center;
 }
+
+/* Peças interativas da demo local */
+.star-pick { display: flex; gap: 4px; margin: 6px 0 10px; }
+.star-pick button { background: none; border: 0; padding: 0 2px; font-size: 24px; line-height: 1; color: var(--border-2); cursor: pointer; }
+.star-pick button.on { color: var(--yellow); }
+.star-pick:hover button { color: var(--yellow); }
+.star-pick button:hover ~ button { color: var(--border-2); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; cursor: pointer; }
+.check input { accent-color: var(--accent); }
+.form-error { color: var(--red); font-size: 12px; margin: 8px 0 0; }
+.form-ok { color: var(--green); font-size: 12px; margin: 8px 0 0; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--red); font-size: 11px; cursor: pointer; }
+.spoiler { cursor: pointer; }
+button.pill { font: inherit; font-size: 12px; }
 
 @media (max-width: 860px) {
   .hero, .login, .badges-layout, .game-layout, .profile-layout, .features { grid-template-columns: 1fr; }
