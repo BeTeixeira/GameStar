@@ -7,6 +7,7 @@ from app.domain.interfaces.game_repository import AbstractGameRepository
 from app.domain.models.game import Game
 from app.domain.models.review import Review
 from app.domain.schemas.game import GameCreate, GameUpdate
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 
 class GameRepository(AbstractGameRepository):
@@ -45,14 +46,14 @@ class GameRepository(AbstractGameRepository):
         return list(result.scalars().all())
 
     async def search(self, query: str, *, skip: int = 0, limit: int = 20) -> list[Game]:
-        pattern = f"%{query}%"
+        pattern = contains_pattern(query)
         result = await self._session.execute(
             select(Game)
             .where(
                 or_(
-                    Game.title.ilike(pattern),
-                    Game.developer.ilike(pattern),
-                    Game.genre.ilike(pattern),
+                    Game.title.ilike(pattern, escape=LIKE_ESCAPE),
+                    Game.developer.ilike(pattern, escape=LIKE_ESCAPE),
+                    Game.genre.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
             .order_by(Game.title)

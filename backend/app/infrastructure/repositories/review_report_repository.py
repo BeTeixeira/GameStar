@@ -1,11 +1,13 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import distinct, func, or_, select, update as sql_update
+from sqlalchemy import distinct, func, or_, select
+from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.interfaces.review_report_repository import AbstractReviewReportRepository
 from app.domain.models.review_report import ReportStatus, ReviewReport
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 
 class ReviewReportRepository(AbstractReviewReportRepository):
@@ -39,12 +41,12 @@ class ReviewReportRepository(AbstractReviewReportRepository):
     ) -> list[uuid.UUID]:
         statement = select(ReviewReport.review_id).where(ReviewReport.status == status)
         if query:
-            pattern = f"%{query}%"
+            pattern = contains_pattern(query)
             statement = statement.where(
                 or_(
-                    ReviewReport.review_body.ilike(pattern),
-                    ReviewReport.review_author_name.ilike(pattern),
-                    ReviewReport.game_title.ilike(pattern),
+                    ReviewReport.review_body.ilike(pattern, escape=LIKE_ESCAPE),
+                    ReviewReport.review_author_name.ilike(pattern, escape=LIKE_ESCAPE),
+                    ReviewReport.game_title.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
         result = await self._session.execute(

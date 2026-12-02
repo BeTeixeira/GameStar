@@ -78,3 +78,20 @@ async def test_missing_game_is_404_for_get_patch_and_delete(
     assert (await client.get(url)).status_code == 404
     assert (await client.patch(url, json={"title": "Novo"}, headers=headers)).status_code == 404
     assert (await client.delete(url, headers=headers)).status_code == 404
+
+
+async def test_percent_and_underscore_are_searched_literally(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """% e _ digitados na busca não viram curinga do LIKE."""
+    headers = await _admin(client, db_session)
+    tag = uuid.uuid4().hex[:6]
+    await _create(client, headers, title=f"Jogo_{tag}")
+    await _create(client, headers, title=f"JogoX{tag}")
+    await _create(client, headers, title=f"100% Laranja {tag}")
+    await _create(client, headers, title=f"1000 Laranjas {tag}")
+
+    assert await _search(client, f"o_{tag}") == [f"Jogo_{tag}"]
+    assert await _search(client, f"100% Laranja {tag}") == [f"100% Laranja {tag}"]
+    assert await _search(client, "%") != []  # um % sozinho acha o título que tem %
+    assert f"JogoX{tag}" not in await _search(client, "%")

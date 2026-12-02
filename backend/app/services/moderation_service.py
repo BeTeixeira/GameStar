@@ -72,16 +72,24 @@ class ModerationService:
         rows_by_review: dict[uuid.UUID, list[ReviewReport]] = {}
         for row in rows:
             rows_by_review.setdefault(row.review_id, []).append(row)
-        return [await self._to_group(rows_by_review[rid], status) for rid in review_ids]
+        # comentários e autores de todos os grupos de uma vez (não 2 consultas por grupo)
+        reviews = {r.id: r for r in await self._reviews.get_many(review_ids)}
+        author_ids = list({row.review_author_id for row in rows if row.review_author_id})
+        authors = {u.id: u for u in await self._users.get_many(author_ids)}
+        return [
+            self._to_group(rows_by_review[rid], status, reviews, authors) for rid in review_ids
+        ]
 
-    async def _to_group(self, rows: list[ReviewReport], status: ReportStatus) -> ReportGroup:
+    @staticmethod
+    def _to_group(
+        rows: list[ReviewReport],
+        status: ReportStatus,
+        reviews: dict[uuid.UUID, Review],
+        authors: dict[uuid.UUID, User],
+    ) -> ReportGroup:
         latest = rows[0]
-        review = await self._reviews.get_by_id(latest.review_id)
-        author = (
-            await self._users.get_by_id(latest.review_author_id)
-            if latest.review_author_id
-            else None
-        )
+        review = reviews.get(latest.review_id)
+        author = authors.get(latest.review_author_id) if latest.review_author_id else None
         return ReportGroup(
             review_id=latest.review_id,
             review_exists=review is not None,

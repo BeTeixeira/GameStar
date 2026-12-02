@@ -20,6 +20,7 @@ from app.domain.models.review_like import ReviewLike
 from app.domain.models.user import AccountType, User
 from app.domain.schemas.review import ReviewCreate, ReviewUpdate
 from app.infrastructure.exceptions import ConflictError
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 _WITH_USER = selectinload(Review.user)
 _WITH_GAME = selectinload(Review.game)
@@ -156,13 +157,13 @@ class ReviewRepository(AbstractReviewRepository):
             .options(_WITH_USER, _WITH_GAME)
         )
         if query:
-            pattern = f"%{query}%"
+            pattern = contains_pattern(query)
             statement = statement.where(
                 or_(
-                    Review.body.ilike(pattern),
-                    User.username.ilike(pattern),
-                    User.display_name.ilike(pattern),
-                    Game.title.ilike(pattern),
+                    Review.body.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.username.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.display_name.ilike(pattern, escape=LIKE_ESCAPE),
+                    Game.title.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
         result = await self._session.execute(

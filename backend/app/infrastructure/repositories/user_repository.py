@@ -9,6 +9,7 @@ from app.domain.interfaces.user_repository import AbstractUserRepository
 from app.domain.models.user import AccountType, User, UserRole
 from app.domain.schemas.user import UserCreate, UserUpdate
 from app.infrastructure.exceptions import ConflictError
+from app.infrastructure.repositories.search import LIKE_ESCAPE, contains_pattern
 
 _REQUIRED_FIELDS = {"username", "email"}
 
@@ -36,6 +37,12 @@ class UserRepository(AbstractUserRepository):
         result = await self._session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
+    async def get_many(self, user_ids: list[uuid.UUID]) -> list[User]:
+        if not user_ids:
+            return []
+        result = await self._session.execute(select(User).where(User.id.in_(user_ids)))
+        return list(result.scalars().all())
+
     async def get_by_email(self, email: str) -> User | None:
         """Sem diferenciar maiúsculas. Contas antigas que só diferem nas maiúsculas
         (de antes da migração que padronizou os e-mails): vale a escrita exata."""
@@ -57,12 +64,12 @@ class UserRepository(AbstractUserRepository):
     ) -> list[User]:
         statement = select(User)
         if query:
-            pattern = f"%{query}%"
+            pattern = contains_pattern(query)
             statement = statement.where(
                 or_(
-                    User.username.ilike(pattern),
-                    User.display_name.ilike(pattern),
-                    User.email.ilike(pattern),
+                    User.username.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.display_name.ilike(pattern, escape=LIKE_ESCAPE),
+                    User.email.ilike(pattern, escape=LIKE_ESCAPE),
                 )
             )
         condition = _ACCOUNT_FILTERS.get(account_filter or "")
