@@ -105,8 +105,14 @@ class UserService:
         if user.is_expert and "expertise_area" in sent and data.expertise_area is None:
             raise BadRequestError("Expert accounts require an expertise_area.")
 
-    async def update_user(self, user_id: uuid.UUID, data: UserUpdate) -> User:
+    async def update_user(
+        self, user_id: uuid.UUID, data: UserUpdate, *, requester: User | None = None
+    ) -> User:
+        """requester = quem pede. O próprio dono precisa da senha atual para trocar o
+        e-mail (celular desbloqueado ou token roubado não bastam); admin não precisa."""
         user = await self.get_user(user_id)
+        if requester is not None and requester.id == user.id:
+            self._check_email_change_password(user, data)
         self._check_expert_fields(user, data)
         await self._check_unique(user, data)
         updated = await self._repo.update(user, data)
@@ -161,13 +167,25 @@ class UserService:
 
     # ── Conta do próprio usuário (/users/me) ──────────────
 
-    async def change_password(self, user: User, current: str, new: str) -> None:
+    @staticmethod
+    def _check_email_change_password(user: User, data: UserUpdate) -> None:
+        if not data.email or data.email == user.email:
+            return
+        if not data.current_password:
+            raise BadRequestError("Current password is required to change the email.")
+        if not verify_password(data.current_password, user.hashed_password):
+            raise BadRequestError("Current password is incorrect.")
+
+    async def change_password(self, user: User, current: str, new: str) -> User:
+        """Troca a senha e aumenta a versão da sessão: os outros aparelhos saem."""
         if not verify_password(current, user.hashed_password):
             raise BadRequestError("Current password is incorrect.")
         if verify_password(new, user.hashed_password):
             raise BadRequestError("New password must be different from the current one.")
         await self._repo.set_password(user, hash_password(new))
+        updated = await self._repo.set_field(user, "token_version", user.token_version + 1)
         logger.info("Password changed: id=%s", user.id)
+        return updated
 
     async def delete_own_account(self, user: User, password: str) -> None:
         if not verify_password(password, user.hashed_password):

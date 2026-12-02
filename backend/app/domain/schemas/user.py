@@ -46,6 +46,8 @@ class UserUpdate(BaseModel):
     # Só conta especialista (o service recusa para conta normal)
     company: str | None = Field(None, max_length=80)
     expertise_area: ExpertArea | None = None
+    # Obrigatória só para trocar o próprio e-mail (o service confere)
+    current_password: str | None = Field(None, max_length=200)
 
     # "" ou só espaços em nome de exibição/bio/empresa = apagar o campo
     _strip = field_validator("username", "display_name", "bio", "company", mode="before")(
@@ -165,3 +167,10 @@ class UserMeResponse(UserResponse):
     notify_comments: bool = True
     notify_recommendations: bool = False
     hide_game_comments: bool = False
+
+
+class PasswordChangeResponse(BaseModel):
+    """Token novo do aparelho que trocou a senha (os outros aparelhos são desconectados)."""
+
+    access_token: str
+    token_type: str = "bearer"

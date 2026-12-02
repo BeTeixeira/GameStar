@@ -5,11 +5,13 @@ from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, 
 
 from app.api.dependencies import AdminUser, CurrentUserFull, FollowServiceDep, UserServiceDep
 from app.core.rate_limit import client_ip, enforce, register_limiter
+from app.core.security import create_access_token
 from app.domain.schemas.follow import FollowStatus
 from app.domain.schemas.user import (
     AccountDelete,
     AccountTypeUpdate,
     PasswordChange,
+    PasswordChangeResponse,
     PublicProfile,
     RoleUpdate,
     UserCreate,
@@ -55,15 +57,18 @@ async def get_me(current_user: CurrentUserFull) -> UserMeResponse:
 async def update_me(
     data: UserUpdate, service: UserServiceDep, current_user: CurrentUserFull
 ) -> UserMeResponse:
-    user = await service.update_user(current_user.id, data)
+    user = await service.update_user(current_user.id, data, requester=current_user)
     return UserMeResponse.model_validate(user)
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/password", response_model=PasswordChangeResponse)
 async def change_my_password(
     data: PasswordChange, service: UserServiceDep, current_user: CurrentUserFull
-) -> None:
-    await service.change_password(current_user, data.current_password, data.new_password)
+) -> PasswordChangeResponse:
+    """Troca a senha. Os outros aparelhos são desconectados; este recebe um token novo."""
+    user = await service.change_password(current_user, data.current_password, data.new_password)
+    token = create_access_token(str(user.id), role=user.role.value, version=user.token_version)
+    return PasswordChangeResponse(access_token=token)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -209,7 +214,7 @@ async def update_user(
             detail="You can only update your own profile.",
         )
     try:
-        user = await service.update_user(user_id, data)
+        user = await service.update_user(user_id, data, requester=current_user)
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return UserResponse.model_validate(user)

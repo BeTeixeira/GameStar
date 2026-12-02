@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Enum, String, Uuid, false, func, true
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
@@ -89,6 +89,11 @@ class User(Base):
     )
     is_muted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
+    )
+    # Versão da sessão, gravada no token ("ver"). Trocar a senha aumenta: os tokens
+    # antigos (outros aparelhos) param de valer. Token sem "ver" conta como 0.
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
     )
     # Papel de quem desativou a conta ("admin" ou "moderator"); None se ativa
     deactivated_by_role: Mapped[str | None] = mapped_column(String(10), nullable=True)

@@ -81,7 +81,9 @@ class UserRepository(AbstractUserRepository):
         return user
 
     async def update(self, user: User, data: UserUpdate) -> User:
-        for field, value in data.model_dump(exclude_unset=True).items():
+        # current_password só confirma a troca de e-mail: não é coluna
+        changes = data.model_dump(exclude_unset=True, exclude={"current_password"})
+        for field, value in changes.items():
             if value is None and field in _REQUIRED_FIELDS:
                 continue  # username/email não podem ficar vazios
             setattr(user, field, value)

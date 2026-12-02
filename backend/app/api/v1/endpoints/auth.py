@@ -53,7 +53,11 @@ async def login(
         )
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user.")
-    return TokenResponse(access_token=create_access_token(str(user.id), role=user.role.value))
+    return TokenResponse(
+        access_token=create_access_token(
+            str(user.id), role=user.role.value, version=user.token_version
+        )
+    )
 
 
 @router.get("/github/login-url")
@@ -142,7 +146,7 @@ async def _exchange_github_code(code: str, user_service: UserServiceDep) -> str:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user.")
 
     logger.info("GitHub OAuth login: user_id=%s github_id=%s", user.id, github_id)
-    return create_access_token(str(user.id), role=user.role.value)
+    return create_access_token(str(user.id), role=user.role.value, version=user.token_version)
 
 
 @router.get("/github/callback")

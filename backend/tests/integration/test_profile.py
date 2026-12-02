@@ -60,8 +60,11 @@ async def test_update_conflicts(client: AsyncClient) -> None:
 
     resp = await client.patch(f"{API}/users/me", json={"username": "ocupado"}, headers=headers)
     assert resp.status_code == 409
+    # trocar o e-mail pede a senha atual (test_session_security.py); com ela, o conflito aparece
     resp = await client.patch(
-        f"{API}/users/me", json={"email": "ocupado@example.com"}, headers=headers
+        f"{API}/users/me",
+        json={"email": "ocupado@example.com", "current_password": PASSWORD},
+        headers=headers,
     )
     assert resp.status_code == 409
 
@@ -89,7 +92,8 @@ async def test_change_password(client: AsyncClient) -> None:
     resp = await client.post(
         url, json={"current_password": PASSWORD, "new_password": "NovaSenha123"}, headers=headers
     )
-    assert resp.status_code == 204
+    # 200 com o token novo deste aparelho (os outros são desconectados)
+    assert resp.status_code == 200 and resp.json()["access_token"]
 
     login = {"username": "senha_user@example.com"}
     old = await client.post(f"{API}/auth/token", data={**login, "password": PASSWORD})

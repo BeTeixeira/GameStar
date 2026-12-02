@@ -168,11 +168,13 @@ async def get_current_user(
         payload = decode_access_token(token)
         # "sub" que não é um id válido (token adulterado ou de outro sistema) = 401, não 500
         user_id = uuid.UUID(str(payload.get("sub", "")))
-    except ValueError:
+        version = int(payload.get("ver", 0))
+    except (ValueError, TypeError):
         raise credentials_exc
 
     user = await user_service.get_user_or_none(user_id)
-    if not user or not user.is_active:
+    # versão diferente = a senha foi trocada em outro aparelho depois deste login
+    if not user or not user.is_active or version != user.token_version:
         raise credentials_exc
     return user
 
@@ -185,11 +187,15 @@ async def get_optional_user(
     if not token:
         return None
     try:
-        user_id = decode_access_token(token).get("sub", "")
-        user = await user_service.get_user_or_none(uuid.UUID(user_id)) if user_id else None
-    except ValueError:
+        payload = decode_access_token(token)
+        user_id = uuid.UUID(str(payload.get("sub", "")))
+        version = int(payload.get("ver", 0))
+    except (ValueError, TypeError):
         return None
-    return user if user and user.is_active else None
+    user = await user_service.get_user_or_none(user_id)
+    if not user or not user.is_active or version != user.token_version:
+        return None
+    return user
 
 
 async def get_current_user_id(
