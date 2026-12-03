@@ -121,7 +121,6 @@
 331690    # Crossing Souls
 1292940   # Cube Escape Collection
 1388880   # Doki Doki Literature Club Plus!
-219740    # Don't Starve
 239820    # Game Dev Tycoon
 1568590   # Goose Goose Duck
 599140    # Graveyard Keeper
@@ -181,3 +180,4 @@
 
 # ── Adicionados depois ────────────────────────────────
 283640    # Salt and Sanctuary
+500       # Left 4 Dead
