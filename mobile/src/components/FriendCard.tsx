@@ -1,22 +1,22 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useAppTheme } from "../theme/ThemeContext";
+import Avatar from "./Avatar";
 
 type Props = {
   username: string;
+  avatarUrl?: string | null; // caminho da foto vindo da API; sem foto: iniciais
   info: string; // TEXTO — subtítulo (ex: "Amigos desde 30/09/2026")
   onPressName?: () => void; // toque no nome abre o perfil
   actions?: React.ReactNode; // botões à direita (aceitar, recusar, remover...)
 };
 
-export default function FriendCard({ username, info, onPressName, actions }: Props) {
+export default function FriendCard({ username, avatarUrl, info, onPressName, actions }: Props) {
   const { colors } = useAppTheme();
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-      <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
-        <Text style={styles.avatarText}>{username.slice(0, 2).toUpperCase()}</Text>
-      </View>
+      <Avatar avatarUrl={avatarUrl ?? null} name={username} size={36} />
 
       <View style={{ flex: 1 }}>
         <TouchableOpacity disabled={!onPressName} onPress={onPressName} hitSlop={6} style={{ alignSelf: "flex-start" }}>
@@ -44,8 +44,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  avatarText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   name: { fontSize: 13, fontWeight: "600" },
   info: { fontSize: 11, marginTop: 2 },
   actions: { flexDirection: "row", alignItems: "center", gap: 14 },
