@@ -344,7 +344,7 @@ export type ApiLibraryEntry = {
   updated_at: string;
 };
 
-export type ApiFriendUser = { id: string; username: string };
+export type ApiFriendUser = { id: string; username: string; avatar_url?: string | null };
 
 export type ApiFriend = {
   friendship_id: string;

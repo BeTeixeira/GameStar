@@ -19,7 +19,7 @@ router = APIRouter(prefix="/friends", tags=["friends"])
 
 def _friend_user(friendship: Friendship, me: uuid.UUID) -> FriendUser:
     other = friendship.other_user(me)
-    return FriendUser(id=other.id, username=other.username)
+    return FriendUser(id=other.id, username=other.username, avatar_url=other.avatar_url)
 
 
 @router.get("", response_model=list[FriendResponse])

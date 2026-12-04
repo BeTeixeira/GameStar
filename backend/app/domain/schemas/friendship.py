@@ -12,6 +12,7 @@ class FriendRequestCreate(BaseModel):
 class FriendUser(BaseModel):
     id: uuid.UUID
     username: str
+    avatar_url: str | None = None
 
 
 class FriendResponse(BaseModel):

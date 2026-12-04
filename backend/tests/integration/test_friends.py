@@ -1,8 +1,11 @@
 """Amigos: /api/v1/friends (pedido precisa ser aceito)."""
 
+import uuid
+
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.models.user import User
 from tests.integration.helpers import API, make_expert, register_and_login
 
 
@@ -144,3 +147,26 @@ async def test_cannot_accept_pending_request_after_becoming_expert(
         f"{API}/friends/requests/{request_id}/accept", headers=bruno["headers"]
     )
     assert resp.status_code == 400
+
+
+async def test_friends_and_requests_include_the_other_user_avatar(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    alice, bruno = await _users(client)
+    user = await db_session.get(User, uuid.UUID(bruno["id"]))
+    user.avatar_url = "/uploads/avatars/bruno.png"
+    await db_session.flush()
+
+    resp = await _request(client, alice, bruno)
+    assert resp.json()["user"]["avatar_url"] == "/uploads/avatars/bruno.png"
+    resp = await client.get(f"{API}/friends/requests", headers=alice["headers"])
+    assert resp.json()[0]["user"]["avatar_url"] == "/uploads/avatars/bruno.png"
+    resp = await client.get(f"{API}/friends/requests", headers=bruno["headers"])
+    assert resp.json()[0]["user"]["avatar_url"] is None
+
+    request_id = (await client.get(f"{API}/friends/requests", headers=bruno["headers"])).json()[0][
+        "id"
+    ]
+    await client.post(f"{API}/friends/requests/{request_id}/accept", headers=bruno["headers"])
+    resp = await client.get(f"{API}/friends", headers=alice["headers"])
+    assert resp.json()[0]["user"]["avatar_url"] == "/uploads/avatars/bruno.png"

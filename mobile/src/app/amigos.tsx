@@ -137,6 +137,7 @@ export default function Amigos() {
   const renderFriend = ({ item }: { item: ApiFriend }) => (
     <FriendCard
       username={item.user.username}
+      avatarUrl={item.user.avatar_url}
       onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
       // TEXTO EDITÁVEL
       info={`Amigos desde ${formatDate(item.since)}`}
@@ -154,6 +155,7 @@ export default function Amigos() {
     item.direction === "incoming" ? (
       <FriendCard
         username={item.user.username}
+        avatarUrl={item.user.avatar_url}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Quer ser seu amigo" // TEXTO EDITÁVEL
         actions={
@@ -170,6 +172,7 @@ export default function Amigos() {
     ) : (
       <FriendCard
         username={item.user.username}
+        avatarUrl={item.user.avatar_url}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Pedido enviado — aguardando" // TEXTO EDITÁVEL
         actions={iconButton("close-circle-outline", colors.textSecondary, () =>
