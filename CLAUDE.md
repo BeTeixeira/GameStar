@@ -148,6 +148,8 @@ No celular, o update chega fechando e abrindo o app duas vezes.
 
 - Nunca digite, grave ou mostre senhas, chaves ou tokens. Quem coloca segredos no
   Render/Supabase é o usuário. `.env` nunca entra no Git.
+- Integração com API externa (loja, banco de jogos): siga o padrão do `AGENTS.md`,
+  que usa a importação da Steam como modelo e define onde ficam as chaves.
 - Para trocar a senha de alguém, use `backend/scripts/reset_password.py`: o próprio
   usuário digita a senha e o script gera o `UPDATE` com o hash para o SQL Editor.
 - Promover admin: `UPDATE users SET role = 'admin' WHERE email = '...';` no SQL
