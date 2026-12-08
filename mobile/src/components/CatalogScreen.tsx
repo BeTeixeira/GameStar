@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, StyleSheet } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import Screen from "./Screen";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useGames } from "../context/GamesContext";
@@ -18,8 +18,6 @@ import { useLibrary } from "../context/LibraryContext";
 
 type ExpertFilter = "todos" | "nao_analisados";
 
-const ALL_GENRES = "__todos__";
-
 // Gêneros da Steam ficam juntos no campo genre ("Ação, Aventura, RPG")
 export function gameGenres(g: Game): string[] {
   return g.genre
@@ -34,17 +32,26 @@ const EXPERT_FILTERS: { value: ExpertFilter; label: string }[] = [
   { value: "nao_analisados", label: "NÃO ANALISADOS" },
 ];
 
+// Filtro escolhido na tela Categorias (src/app/categorias.tsx), que volta para cá com
+// ?categoria=Tiro&estilos=FPS...,TPS... (estilos vazio = todos os jogos da categoria)
+export function matchesCategory(g: Game, category: string, styles: string[]): boolean {
+  return g.category === category && (styles.length === 0 || g.styles.some((s) => styles.includes(s)));
+}
+
 // Catálogo — jogos vindos da API, com busca por título, desenvolvedora ou gênero.
 // Usado na tela inicial (conta normal) e na aba Catálogo do especialista (expert),
 // que mostra o selo "Analisado" e o filtro "Não analisados" em vez de recomendações.
 export default function CatalogScreen({ expert = false }: { expert?: boolean }) {
   const { colors } = useAppTheme();
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useLocalSearchParams<{ categoria?: string; estilos?: string }>();
+  const category = params.categoria ?? "";
+  const categoryStyles = useMemo(() => (params.estilos ? params.estilos.split(",").filter(Boolean) : []), [params.estilos]);
   const { games, isLoading, error, refresh } = useGames();
   const { myReviewFor } = useLibrary();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpertFilter>("todos");
-  const [genre, setGenre] = useState<string>(ALL_GENRES);
   // Modo de exibição: lista (padrão) ou grade com capas, duas por linha
   const [layout, setLayout] = useState<CatalogLayout>("list");
   const isGrid = layout === "grid";
@@ -59,30 +66,31 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
     saveCatalogLayout(next);
   };
 
-  // Categorias do catálogo, das mais comuns para as menos comuns
-  const genreOptions = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const g of games) for (const x of gameGenres(g)) count.set(x, (count.get(x) ?? 0) + 1);
-    const sorted = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    return [
-      { value: ALL_GENRES, label: "TODOS" },
-      ...sorted.map(([name]) => ({ value: name, label: name.toUpperCase() })),
-    ];
-  }, [games]);
-
   const filteredGames = useMemo(() => {
     let base = expert && filter === "nao_analisados" ? games.filter((g) => !myReviewFor(g.id)) : games;
-    if (genre !== ALL_GENRES) base = base.filter((g) => gameGenres(g).includes(genre));
+    if (category) base = base.filter((g) => matchesCategory(g, category, categoryStyles));
     // sigla, palavras fora de ordem, sem acento e erro de digitação (src/utils/gameSearch.ts)
     return searchGames(base, query);
-  }, [games, query, expert, filter, myReviewFor, genre]);
+  }, [games, query, expert, filter, myReviewFor, category, categoryStyles]);
+
+  const openCategories = () => router.push({ pathname: "/categorias", params: { origem: pathname } });
+  const clearCategory = () => router.setParams({ categoria: undefined, estilos: undefined });
+  // Ex.: "Tiro", "Tiro · FPS (First-Person Shooter)" ou "Tiro · 2 estilos"
+  const categoryLabel = !category
+    ? ""
+    : categoryStyles.length === 0
+      ? category
+      : `${category} · ${categoryStyles.length === 1 ? categoryStyles[0] : `${categoryStyles.length} estilos`}`;
 
   // Na grade, um número ímpar de jogos deixaria o último card com a largura toda:
   // um espaço vazio (null) completa a última linha
   const listData: (Game | null)[] =
     isGrid && filteredGames.length % 2 === 1 ? [...filteredGames, null] : filteredGames;
 
-  const subtitle = (g: Game) => [gameGenres(g).slice(0, 2).join(", "), g.year].filter(Boolean).join(" · ") || g.developer;
+  const subtitle = (g: Game) => {
+    const kind = g.category ? [g.category, g.styles[0]].filter(Boolean).join(", ") : gameGenres(g).slice(0, 2).join(", ");
+    return [kind, g.year].filter(Boolean).join(" · ") || g.developer;
+  };
 
   const renderEmpty = () => {
     if (isLoading) return <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />;
@@ -107,17 +115,45 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
       <TopBar />
 
       <View style={styles.content}>
-        {/* TEXTO EDITÁVEL — placeholder do campo de busca */}
-        <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar jogos..." />
+        <View style={styles.searchRow}>
+          {/* TEXTO EDITÁVEL — placeholder do campo de busca */}
+          <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar jogos..." style={styles.search} />
+          {/* CATEGORIAS — abre src/app/categorias.tsx, que volta com o filtro escolhido */}
+          <TouchableOpacity
+            onPress={openCategories}
+            style={[styles.categoriesButton, { backgroundColor: colors.accent }]}
+            accessibilityRole="button"
+            accessibilityLabel="Escolher categoria"
+          >
+            <Ionicons name="grid-outline" size={14} color="#FFFFFF" />
+            {/* TEXTO EDITÁVEL */}
+            <Text maxFontSizeMultiplier={1.3} style={styles.categoriesText}>
+              Categorias
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {expert && <FilterPills<ExpertFilter> options={EXPERT_FILTERS} selected={filter} onSelect={setFilter} />}
 
-        {genreOptions.length > 1 && <FilterPills<string> options={genreOptions} selected={genre} onSelect={setGenre} />}
+        {/* FILTRO ATIVO — categoria escolhida na tela Categorias; o X volta para todos */}
+        {!!category && (
+          <TouchableOpacity
+            onPress={clearCategory}
+            style={[styles.activeFilter, { borderColor: colors.accent }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Tirar o filtro ${categoryLabel}`}
+          >
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.activeFilterText, { color: colors.accent }]}>
+              {categoryLabel}
+            </Text>
+            <Ionicons name="close" size={14} color={colors.accent} />
+          </TouchableOpacity>
+        )}
 
         <View style={styles.titleRow}>
           {/* TEXTO EDITÁVEL — título da lista */}
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            {query ? "Resultados da busca" : genre !== ALL_GENRES ? genre : expert ? "Catálogo" : "Jogos recomendados"}
+            {query ? "Resultados da busca" : category ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : "Jogos recomendados"}
           </Text>
           {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
           <TouchableOpacity
@@ -176,6 +212,30 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
 const styles = StyleSheet.create({
   content: { flex: 1, padding: 12 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  search: { flex: 1, marginBottom: 0 },
+  categoriesButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  categoriesText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600", paddingVertical: 1 },
+  activeFilter: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginBottom: 10,
+    maxWidth: "100%",
+  },
+  activeFilterText: { fontSize: 12, fontWeight: "600", paddingVertical: 1, flexShrink: 1 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   sectionTitle: { fontSize: 13, fontWeight: "600", flexShrink: 1 },
   layoutToggle: {

@@ -42,6 +42,26 @@ export default function GameDetailsSheet({ visible, game, stats, onClose }: Prop
           <Text style={[styles.title, { color: colors.textPrimary }]}>{game.title}</Text>
           {!!meta && <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{meta}</Text>}
 
+          {/* Categoria principal (destaque) e estilos da planilha de categorias */}
+          {!!game.category && (
+            <View style={styles.tags}>
+              {[game.category, ...game.styles].map((tag, i) => (
+                <Text
+                  key={tag}
+                  maxFontSizeMultiplier={1.3}
+                  style={[
+                    styles.tag,
+                    i === 0
+                      ? { color: colors.accent, borderColor: colors.accent }
+                      : { color: colors.textSecondary, borderColor: colors.cardBorder },
+                  ]}
+                >
+                  {tag}
+                </Text>
+              ))}
+            </View>
+          )}
+
           {/* TEXTOS EDITÁVEIS */}
           <Text style={[styles.section, { color: colors.textPrimary }]}>Sinopse</Text>
           <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
@@ -102,6 +122,8 @@ function RatingColumn({ label, average, count }: { label: string; average: numbe
 }
 
 const styles = StyleSheet.create({
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
+  tag: { fontSize: 11, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   headerTitle: { fontSize: 17, fontWeight: "700" },
   content: { padding: 16, gap: 6, paddingBottom: 32 },

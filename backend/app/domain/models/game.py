@@ -17,6 +17,11 @@ class Game(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     genre: Mapped[str | None] = mapped_column(String(100))
+    # Categoria principal e até 3 estilos da lista oficial (app/domain/game_categories.py)
+    category: Mapped[str | None] = mapped_column(String(60), index=True)
+    styles: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     developer: Mapped[str | None] = mapped_column(String(200))
     release_date: Mapped[date | None] = mapped_column(Date)
     description: Mapped[str | None] = mapped_column(Text)

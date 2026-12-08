@@ -40,6 +40,7 @@ function RootStack() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="index" />
+          <Stack.Screen name="categorias" />
           <Stack.Screen name="feed" />
           <Stack.Screen name="biblioteca" />
           <Stack.Screen name="amigos" />

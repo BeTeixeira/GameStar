@@ -92,6 +92,8 @@ export type Game = {
   id: string;
   title: string;
   genre: string;
+  category: string; // categoria principal da planilha ("" se ainda não tem)
+  styles: string[]; // até 3 estilos da planilha
   developer: string;
   year: number | null;
   description: string;
@@ -175,6 +177,8 @@ export type ApiGame = {
   id: string;
   title: string;
   genre: string | null;
+  category?: string | null; // APIs antigas não mandam
+  styles?: string[];
   developer: string | null;
   release_date: string | null;
   description: string | null;
@@ -372,6 +376,8 @@ export function mapApiGame(g: ApiGame): Game {
     id: g.id,
     title: g.title,
     genre: g.genre ?? "",
+    category: g.category ?? "",
+    styles: g.styles ?? [],
     developer: g.developer ?? "Desconhecido",
     year: g.release_date ? parseInt(g.release_date.split("-")[0], 10) : null,
     description: g.description ?? "",

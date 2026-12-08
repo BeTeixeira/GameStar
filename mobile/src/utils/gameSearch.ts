@@ -5,12 +5,18 @@
 //   - sem acento, maiúscula ou símbolo de marca: "heroi" → Herói, "batman" → Batman™;
 //   - número romano ou arábico: "mortal kombat 10" → Mortal Kombat X;
 //   - erro pequeno de digitação em palavras de 4+ letras: "subnautca", "resident evel";
-//   - desenvolvedora e gênero também contam, com peso menor.
+//   - desenvolvedora, gênero, categoria e estilos também contam, com peso menor.
 // Os mais parecidos vêm primeiro; empate mantém a ordem original da lista.
 // Testes em __tests__/gameSearch.test.ts.
 // ============================================================
 
-export type Searchable = { title: string; developer: string; genre: string };
+export type Searchable = {
+  title: string;
+  developer: string;
+  genre: string;
+  category?: string;
+  styles?: string[];
+};
 
 const ROMAN: Record<string, string> = {
   i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10",
@@ -97,7 +103,7 @@ function titleScore(queryText: string, queryWords: string[], title: string): num
 }
 
 function otherScore(queryText: string, queryWords: string[], item: Searchable): number {
-  for (const field of [item.developer, item.genre]) {
+  for (const field of [item.developer, item.genre, item.category ?? "", ...(item.styles ?? [])]) {
     const words = tokens(field);
     if (` ${words.join(" ")}`.includes(` ${queryText}`)) return SCORE.other;
     if (queryWords.every((q) => words.some((w) => w.startsWith(q)))) return SCORE.other;

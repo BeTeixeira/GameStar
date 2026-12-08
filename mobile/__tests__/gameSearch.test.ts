@@ -105,3 +105,15 @@ describe("ordem e limites", () => {
     expect(searchGames(CATALOG, "   ")).toEqual(CATALOG);
   });
 });
+
+describe("categoria e estilos da planilha", () => {
+  const withStyles = [
+    { title: "Elden Ring", developer: "FromSoftware", genre: "Ação, RPG", category: "RPG", styles: ["Soulslike"] },
+    { title: "Hades", developer: "Supergiant", genre: "Ação, Indie", category: "RPG", styles: ["Roguelike / Roguelite"] },
+  ];
+
+  test("acha pelo estilo", () => {
+    expect(searchGames(withStyles, "soulslike").map((g) => g.title)).toEqual(["Elden Ring"]);
+    expect(searchGames(withStyles, "roguelite").map((g) => g.title)).toEqual(["Hades"]);
+  });
+});

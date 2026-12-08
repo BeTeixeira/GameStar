@@ -11,6 +11,7 @@ import { useAppTheme } from "../../theme/ThemeContext";
 import { useGames } from "../../context/GamesContext";
 import { api } from "../../services/api";
 import { ApiGame, ApiGameDraft } from "../../types";
+import CategoryPicker from "../../components/admin/CategoryPicker";
 
 // Formulário de jogo do admin — rota "/admin/jogo" (novo) ou "/admin/jogo?id=<id>" (editar).
 // API: POST /api/v1/games, PATCH /api/v1/games/{id}.
@@ -39,6 +40,8 @@ export default function AdminGameForm() {
 
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
+  const [category, setCategory] = useState("");
+  const [gameStyles, setGameStyles] = useState<string[]>([]);
   const [developer, setDeveloper] = useState("");
   const [releaseDate, setReleaseDate] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
@@ -60,6 +63,8 @@ export default function AdminGameForm() {
       .then((g) => {
         setTitle(g.title);
         setGenre(g.genre ?? "");
+        setCategory(g.category ?? "");
+        setGameStyles(g.styles ?? []);
         setDeveloper(g.developer ?? "");
         setReleaseDate(g.release_date ?? "");
         setCoverUrl(g.cover_image_url ?? "");
@@ -112,6 +117,8 @@ export default function AdminGameForm() {
     const body = {
       title: title.trim(),
       genre: orNull(genre),
+      category: category || null,
+      styles: gameStyles,
       developer: orNull(developer),
       release_date: orNull(releaseDate),
       cover_image_url: orNull(coverUrl),
@@ -194,7 +201,15 @@ export default function AdminGameForm() {
             )}
 
             <ProfileField label="Título *" value={title} onChangeText={setTitle} maxLength={200} autoCapitalize="words" />
-            <ProfileField label="Gênero" value={genre} onChangeText={setGenre} maxLength={100} placeholder="ex: RPG" />
+            <CategoryPicker
+              category={category}
+              styles={gameStyles}
+              onChange={(c, st) => {
+                setCategory(c);
+                setGameStyles(st);
+              }}
+            />
+            <ProfileField label="Gênero (texto livre, entra na busca)" value={genre} onChangeText={setGenre} maxLength={100} placeholder="ex: Ação, Indie" />
             <ProfileField label="Desenvolvedora" value={developer} onChangeText={setDeveloper} maxLength={200} />
             <ProfileField
               label="Data de lançamento"
