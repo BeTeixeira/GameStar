@@ -32,6 +32,8 @@ class Game(Base):
     )
     # Número do jogo na loja da Steam: evita cadastrar o mesmo jogo duas vezes
     steam_app_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
+    # Número do jogo no IGDB (banco de jogos de todas as plataformas), pelo mesmo motivo
+    igdb_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
