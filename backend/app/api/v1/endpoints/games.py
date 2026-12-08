@@ -7,10 +7,17 @@ from app.api.dependencies import (
     CurrentUserFull,
     GameFriendsServiceDep,
     GameServiceDep,
+    IgdbImportServiceDep,
     SteamImportServiceDep,
 )
 from app.domain.schemas.game import GameCreate, GameResponse, GameUpdate
 from app.domain.schemas.game_friends import GameFriend, GameFriendsSummary
+from app.domain.schemas.igdb_import import (
+    SEARCH_TEXT_MAX_LENGTH,
+    IgdbGameDraft,
+    IgdbImportRequest,
+    IgdbSearchResult,
+)
 from app.domain.schemas.steam_import import GameDraft, SteamImportRequest
 from app.infrastructure.exceptions import NotFoundError
 
@@ -29,6 +36,17 @@ async def list_games(
     else:
         games = await service.list_games(skip=skip, limit=limit)
     return [GameResponse.model_validate(g) for g in games]
+
+
+# Antes de "/{game_id}": senão "igdb-search" seria lido como id de jogo
+@router.get("/igdb-search", response_model=list[IgdbSearchResult])
+async def search_igdb(
+    service: IgdbImportServiceDep,
+    _admin: AdminUser,
+    q: str = Query(..., max_length=SEARCH_TEXT_MAX_LENGTH, description="Nome do jogo"),
+) -> list[IgdbSearchResult]:
+    """Lista curta de jogos completos do IGDB com esse nome (só admin)."""
+    return await service.search(q)
 
 
 @router.get("/{game_id}/friends", response_model=GameFriendsSummary)
@@ -72,6 +90,16 @@ async def import_from_steam(
     _admin: AdminUser,
 ) -> GameDraft:
     """Busca o jogo na Steam e devolve o formulário preenchido. Não salva nada."""
+    return await service.import_draft(data.url)
+
+
+@router.post("/igdb-import", response_model=IgdbGameDraft)
+async def import_from_igdb(
+    data: IgdbImportRequest,
+    service: IgdbImportServiceDep,
+    _admin: AdminUser,
+) -> IgdbGameDraft:
+    """Busca o jogo no IGDB (link ou número) e devolve o formulário preenchido. Não salva."""
     return await service.import_draft(data.url)
 
 

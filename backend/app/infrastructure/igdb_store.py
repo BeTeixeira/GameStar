@@ -7,7 +7,11 @@ from typing import Any
 
 import httpx
 
-from app.domain.interfaces.igdb_store import AbstractIgdbStore, IgdbUnavailableError
+from app.domain.interfaces.igdb_store import (
+    FULL_GAME_TYPES,
+    AbstractIgdbStore,
+    IgdbUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -17,11 +21,6 @@ TIMEOUT_SECONDS = 10
 # Renova o token um pouco antes de vencer, para não falhar no meio de uma importação
 TOKEN_MARGIN_SECONDS = 300
 SEARCH_TEXT_MAX_LENGTH = 100
-
-# Tipos de jogo completos (game_types do IGDB): jogo principal 0, expansão independente 4,
-# remake 8, remaster 9, versão expandida 10 e port 11. Ficam de fora DLC, pacote, mod,
-# episódio, temporada, fork e atualização.
-FULL_GAME_TYPES = (0, 4, 8, 9, 10, 11)
 
 SEARCH_FIELDS = "name, first_release_date, cover.image_id, platforms.abbreviation, game_type"
 GAME_FIELDS = (

@@ -1,6 +1,11 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+# Tipos de jogo completos (game_types do IGDB): jogo principal 0, expansão independente 4,
+# remake 8, remaster 9, versão expandida 10 e port 11. Ficam de fora DLC, pacote, mod,
+# episódio, temporada, fork e atualização.
+FULL_GAME_TYPES = (0, 4, 8, 9, 10, 11)
+
 
 class IgdbUnavailableError(Exception):
     """O IGDB (ou o login da Twitch) não respondeu: rede, tempo esgotado, limite de
