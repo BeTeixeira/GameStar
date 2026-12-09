@@ -46,15 +46,6 @@ Este arquivo é uma foto: o catálogo vivo está na API (`GET /api/v1/games`). P
 | Quebra-Cabeça e Tabuleiro | Puzzle de Lógica / Física, Match-3, Card Game (CCG/TCG), Party Game |
 | Música e Ritmo | Simulação de Instrumentos, Dança e Precisão |
 
-### Pendentes
-
-Não acharam par na busca do IGDB e ainda não estão no catálogo; cadastre pelo app colando o link do igdb.com:
-
-- God of War (2005) — troque o nome para incluir o ano antes de salvar
-- Pokémon GO
-- Super Mario 3D World + Bowser's Fury
-- Advance Wars 1+2: Re-Boot Camp
-
 ## Jogos por categoria
 
 | Categoria | Jogos |
