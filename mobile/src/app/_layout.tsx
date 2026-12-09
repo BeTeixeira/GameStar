@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { NavigationBar } from "expo-navigation-bar";
 import { ThemeProvider, useAppTheme } from "../theme/ThemeContext";
@@ -90,25 +91,32 @@ function RootStack() {
 }
 
 function RootLayout() {
+  // GestureHandlerRootView: pinça e arrasto (ajuste da foto) precisam dele na raiz do app
   return (
-    <ThemeProvider>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <NotificationsProvider>
-            <GamesProvider>
-              <LibraryProvider>
-                <FollowProvider>
-                  <BadgesProvider>
-                    <RootStack />
-                  </BadgesProvider>
-                </FollowProvider>
-              </LibraryProvider>
-            </GamesProvider>
-          </NotificationsProvider>
-        </AuthProvider>
-      </SafeAreaProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <ThemeProvider>
+        <SafeAreaProvider>
+          <AuthProvider>
+            <NotificationsProvider>
+              <GamesProvider>
+                <LibraryProvider>
+                  <FollowProvider>
+                    <BadgesProvider>
+                      <RootStack />
+                    </BadgesProvider>
+                  </FollowProvider>
+                </LibraryProvider>
+              </GamesProvider>
+            </NotificationsProvider>
+          </AuthProvider>
+        </SafeAreaProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
 export default wrapRoot(RootLayout);
+
+const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
+});

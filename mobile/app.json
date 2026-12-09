@@ -29,7 +29,8 @@
           "photosPermission": "O GameStar acessa suas fotos para você escolher a foto e o fundo do perfil.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "runtimeVersion": {
       "policy": "fingerprint"
