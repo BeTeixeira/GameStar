@@ -34,7 +34,7 @@ from typing import Any
 
 import httpx
 from aplicar_categorias import fetch_games
-from import_igdb_games import pick_match, search, split_year
+from import_igdb_games import find, split_year
 from import_steam_games import API, login, normalize_title, read_password
 
 DEFAULT_SYNOPSES = Path(__file__).resolve().parent / "sinopses_catalogo.csv"
@@ -96,9 +96,7 @@ def main() -> None:
                 body["title"] = title
             if not args.sem_igdb and not game.get("igdb_id"):
                 name, name_year = split_year(title)
-                found, match = pick_match(
-                    search(client, name), name, name_year or release_year(game)
-                )
+                found, match, _ = find(client, name, name_year or release_year(game))
                 if found == "exato" and match and match["igdb_id"] not in used:
                     body["igdb_id"] = match["igdb_id"]
                     used.add(match["igdb_id"])

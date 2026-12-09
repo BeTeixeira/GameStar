@@ -59,6 +59,16 @@ def test_year_in_the_name_separates_same_name_games(
     assert imp.pick_match(results, name, year)[1] == results[1]
 
 
+def test_simpler_query_drops_plus_and_accents(mods: tuple[ModuleType, ModuleType]) -> None:
+    imp, _ = mods
+    assert imp.simpler_query("Pokémon GO") == "Pokemon GO"
+    assert imp.simpler_query("Advance Wars 1+2: Re-Boot Camp") == "Advance Wars 1 2 Re Boot Camp"
+    assert (
+        imp.simpler_query("Super Mario 3D World + Bowser's Fury")
+        == "Super Mario 3D World Bowser's Fury"
+    )
+
+
 def test_csv_synopsis_replaces_only_the_english_one(mods: tuple[ModuleType, ModuleType]) -> None:
     imp, _ = mods
     english = {"title": "X", "description": "In English.", "description_in_english": True}

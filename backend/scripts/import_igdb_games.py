@@ -33,6 +33,7 @@ import csv
 import re
 import sys
 import time
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -103,6 +104,28 @@ def search(client: httpx.Client, title: str) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = resp.json()
         return result
     return []
+
+
+def simpler_query(title: str) -> str:
+    """Busca alternativa sem acentos e pontuação: a busca do IGDB falha com "+" e às vezes
+    com acento ("Pokémon GO", "Advance Wars 1+2")."""
+    plain = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    return " ".join(re.sub(r"[^\w\s']", " ", plain).split())
+
+
+def find(
+    client: httpx.Client, name: str, year: int | None
+) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]]]:
+    """pick_match na busca normal e, se não achar o nome igual, na busca simplificada."""
+    results = search(client, name)
+    found, match = pick_match(results, name, year)
+    alternative = simpler_query(name)
+    if found != "exato" and alternative and alternative != name:
+        more = search(client, alternative)
+        found2, match2 = pick_match(more, name, year)
+        if found2 == "exato" or not results:
+            return found2, match2, more
+    return found, match, results
 
 
 def game_body(draft: dict[str, Any], synopsis: str) -> tuple[dict[str, Any], bool]:
@@ -176,8 +199,7 @@ def main() -> None:
                 print(f"{prefix} = {item.title}  (já existe: {same})", flush=True)
                 continue
             name, name_year = split_year(item.title)
-            results = search(client, name)
-            found, match = pick_match(results, name, item.year or name_year)
+            found, match, results = find(client, name, item.year or name_year)
             if found != "exato" or match is None:
                 counts[found] += 1
                 names = ", ".join(f"{r['title']} ({r.get('year') or '?'})" for r in results[:3])
