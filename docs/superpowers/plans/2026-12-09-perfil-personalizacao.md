@@ -48,7 +48,7 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
   - arrasta com um dedo e dá zoom com dois;
   - prévia redonda para a foto e retangular para a capa;
   - botões Salvar e Cancelar.
-- **Capa com menos zoom.** A capa passa da altura fixa de 120 px para a proporção 3:1, cerca de 130 px num celular comum. O enquadramento inicial mostra a imagem inteira na largura.
+- **Capa com menos zoom.** A capa passa da altura fixa de 120 px para a proporção 16:9, cerca de 220 px num celular comum. O enquadramento inicial mostra a imagem inteira na largura.
 - O enquadramento vale em todos os lugares que mostram a foto: perfil, perfil público, feed, amigos e comentários.
 - **Backend:**
   - colunas `avatar_crop` e `banner_crop` em `users`, em JSON: `{x, y, zoom}`;
@@ -95,7 +95,7 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
 ### Etapa 3: perfil visto por outros
 
 - **Mesmo visual do seu perfil:**
-  - capa 3:1 já ajustada;
+  - capa 16:9 já ajustada;
   - foto centralizada sobre a capa, com a borda;
   - nome com estilo, bio, badges e números.
 - **Tema do dono:** a página do perfil aparece com as cores do tema que o dono escolheu.

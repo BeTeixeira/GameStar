@@ -7,6 +7,10 @@ import { ImageCrop } from "../types";
 //   x, y     = de -1 a 1; 0 = centro, -1 = encosta na borda esquerda/de cima, 1 = direita/de baixo
 // Os mesmos limites estão na API (backend/app/domain/schemas/user.py, ImageCrop).
 
+// Formato do fundo do perfil (perfil, perfil público e "Ajustar fundo"): 16:9, o mesmo de
+// prints e vídeos, para fotos comuns de celular caberem quase inteiras
+export const BANNER_RATIO = 16 / 9;
+
 export const CROP_ZOOM_MAX = 5;
 const CROP_ZOOM_FLOOR = 0.2;
 

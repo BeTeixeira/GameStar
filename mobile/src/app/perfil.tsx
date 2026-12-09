@@ -22,6 +22,7 @@ import BottomTabs from "../components/BottomTabs";
 import Avatar from "../components/Avatar";
 import CroppedImage from "../components/CroppedImage";
 import ImageAdjustModal from "../components/ImageAdjustModal";
+import { BANNER_RATIO } from "../utils/crop";
 import SectionCard from "../components/SectionCard";
 import ProfileField from "../components/ProfileField";
 import SelectField from "../components/SelectField";
@@ -771,8 +772,8 @@ function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps)
 const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 32 },
   headerCard: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginBottom: 12 },
-  // Fundo na proporção 3:1 (a mesma da tela "Ajustar fundo")
-  banner: { aspectRatio: 3, justifyContent: "center", alignItems: "center", overflow: "hidden" },
+  // Fundo na proporção BANNER_RATIO (16:9, a mesma da tela "Ajustar fundo")
+  banner: { aspectRatio: BANNER_RATIO, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   // marginBottom: sobe o conteúdo acima da parte do fundo coberta pela foto (42 = metade do avatar)
   bannerEmpty: { alignItems: "center", gap: 4, opacity: 0.85, marginBottom: 42 },
   bannerHint: { color: "#FFFFFF", fontSize: 11 },

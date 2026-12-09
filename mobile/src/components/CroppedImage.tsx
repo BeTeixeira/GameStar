@@ -13,7 +13,7 @@ type Props = {
 const imageSizes = new Map<string, Size>();
 
 // Imagem enquadrada (foto ou fundo do perfil). Ocupa o pai inteiro: o pai define o
-// tamanho e o formato (redondo, 3:1...) e precisa ter overflow "hidden".
+// tamanho e o formato (redondo, 16:9...) e precisa ter overflow "hidden".
 // Enquanto não sabe o tamanho da imagem, mostra centralizada (como contentFit "cover").
 export default function CroppedImage({ uri, crop }: Props) {
   const [frame, setFrame] = useState<Size | null>(null);

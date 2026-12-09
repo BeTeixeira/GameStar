@@ -5,11 +5,11 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ImageCrop } from "../types";
-import { CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, offsetToCrop, roundCrop, Size } from "../utils/crop";
+import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, offsetToCrop, roundCrop, Size } from "../utils/crop";
 
 type Props = {
   visible: boolean;
-  kind: "avatar" | "banner"; // avatar = quadro redondo; banner = fundo 3:1
+  kind: "avatar" | "banner"; // avatar = quadro redondo; banner = fundo 16:9
   uri: string | null; // imagem escolhida agora (arquivo local) ou a que já está no perfil
   initialCrop: ImageCrop | null;
   saving?: boolean;
@@ -17,8 +17,6 @@ type Props = {
   onSave: (crop: ImageCrop) => void;
   onRemove?: () => void; // mostra "Remover" quando a imagem já está no perfil
 };
-
-const BANNER_RATIO = 3; // mesma proporção do fundo no perfil
 
 // AJUSTAR FOTO — arrastar com um dedo e dar zoom com dois. Não corta o arquivo: devolve o
 // enquadramento (src/utils/crop.ts), que o app aplica ao mostrar. Assim o GIF continua animado.
