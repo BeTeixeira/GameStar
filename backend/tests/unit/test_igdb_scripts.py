@@ -47,6 +47,18 @@ def test_pick_match_uses_the_year_to_break_ties(mods: tuple[ModuleType, ModuleTy
     assert imp.pick_match(results, "Demon's Souls", 1999)[1] == results[0]
 
 
+def test_year_in_the_name_separates_same_name_games(
+    mods: tuple[ModuleType, ModuleType],
+) -> None:
+    imp, _ = mods
+    assert imp.split_year("God of War (2005)") == ("God of War", 2005)
+    assert imp.split_year("God of War") == ("God of War", None)
+    assert imp.split_year("Halo (Remaster)") == ("Halo (Remaster)", None)
+    results = [_r(1, "God of War", 2018), _r(2, "God of War", 2005)]
+    name, year = imp.split_year("God of War (2005)")
+    assert imp.pick_match(results, name, year)[1] == results[1]
+
+
 def test_csv_synopsis_replaces_only_the_english_one(mods: tuple[ModuleType, ModuleType]) -> None:
     imp, _ = mods
     english = {"title": "X", "description": "In English.", "description_in_english": True}

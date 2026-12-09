@@ -9,6 +9,10 @@ O CSV (separador ;) tem as colunas Jogo, Ano e Sinopse. Para cada linha o script
   4. quando a sinopse vem só em inglês, usa a da coluna Sinopse do CSV;
   5. cadastra o jogo (POST /games).
 
+Para separar jogos de mesmo nome, coloque o ano no fim do Jogo, ex.: "God of War (2005)". O
+script procura "God of War" no IGDB, escolhe o lançamento daquele ano e cadastra com o nome
+que está no CSV, com o ano.
+
 Nome parecido mas não igual (~) e nome não achado (?) não são cadastrados: o script mostra
 os nomes que o IGDB tem, para você corrigir a linha do CSV.
 
@@ -26,6 +30,7 @@ Opções: --arquivo (outro CSV), --limit N (só os N primeiros), --delay (segund
 
 import argparse
 import csv
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -39,6 +44,7 @@ DEFAULT_FILE = Path(__file__).resolve().parent / "catalogo_igdb.csv"
 SEARCH_MAX_LENGTH = 100  # limite da rota de busca
 IGDB_BUSY_RETRIES = 3
 IGDB_BUSY_WAIT = 30  # o IGDB recusa consultas demais seguidas: espera e tenta de novo
+YEAR_SUFFIX = re.compile(r"^(?P<name>.*\S)\s*\((?P<year>\d{4})\)$")
 
 
 @dataclass
@@ -61,6 +67,14 @@ def read_list(path: Path) -> list[Wanted]:
             Wanted(title, int(year) if year.isdigit() else None, (row.get("Sinopse") or "").strip())
         )
     return wanted
+
+
+def split_year(title: str) -> tuple[str, int | None]:
+    """Ex.: "God of War (2005)" vira ("God of War", 2005): o ano no nome separa jogos homônimos."""
+    found = YEAR_SUFFIX.match(title.strip())
+    if not found:
+        return title.strip(), None
+    return found["name"], int(found["year"])
 
 
 def pick_match(
@@ -103,9 +117,10 @@ def game_body(draft: dict[str, Any], synopsis: str) -> tuple[dict[str, Any], boo
 
 
 def import_one(
-    client: httpx.Client, igdb_id: int, synopsis: str, save: bool
+    client: httpx.Client, igdb_id: int, synopsis: str, save: bool, title: str | None = None
 ) -> tuple[str, str, dict[str, Any] | None]:
-    """("novo" | "existe" | "erro", detalhe, corpo do jogo)."""
+    """("novo" | "existe" | "erro", detalhe, corpo do jogo). Com title, cadastra com esse nome
+    (o do CSV, que pode ter o ano no fim) no lugar do nome do IGDB."""
     for attempt in range(IGDB_BUSY_RETRIES + 1):
         resp = client.post(f"{API}/games/igdb-import", json={"url": str(igdb_id)})
         if resp.status_code == 400 and "unavailable" in resp.text and attempt < IGDB_BUSY_RETRIES:
@@ -117,6 +132,8 @@ def import_one(
     if resp.status_code != 200:
         return "erro", f"rascunho {resp.status_code}: {resp.text[:200]}", None
     body, in_english = game_body(resp.json(), synopsis)
+    if title:
+        body["title"] = title
     detail = "inglês" if in_english else ""
     if not save:
         return "novo", detail, body
@@ -158,8 +175,9 @@ def main() -> None:
                 counts["existe"] += 1
                 print(f"{prefix} = {item.title}  (já existe: {same})", flush=True)
                 continue
-            results = search(client, item.title)
-            found, match = pick_match(results, item.title, item.year)
+            name, name_year = split_year(item.title)
+            results = search(client, name)
+            found, match = pick_match(results, name, item.year or name_year)
             if found != "exato" or match is None:
                 counts[found] += 1
                 names = ", ".join(f"{r['title']} ({r.get('year') or '?'})" for r in results[:3])
@@ -169,7 +187,7 @@ def main() -> None:
                 notes.append(f"{mark} {line}")
                 continue
             result, detail, body = import_one(
-                client, match["igdb_id"], item.synopsis, not args.simular
+                client, match["igdb_id"], item.synopsis, not args.simular, title=item.title
             )
             counts[result] += 1
             if result == "novo" and body:

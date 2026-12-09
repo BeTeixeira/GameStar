@@ -7,7 +7,12 @@
   - Sinopse: troca a dos jogos listados em scripts/sinopses_catalogo.csv (colunas Título e
     Sinopse), feita para as sinopses que estavam em inglês ou vazias.
 
-Nada é apagado: só muda o igdb_id (quando estava vazio) e a sinopse dos jogos da lista.
+  - Nome: troca os nomes listados em RENAMES (ex.: "God of War" vira "God of War (2018)"
+    para não confundir com o de 2005). O ano no fim do nome também escolhe o lançamento certo
+    no IGDB.
+
+Nada é apagado: só muda o nome dos jogos de RENAMES, o igdb_id (quando estava vazio) e a
+sinopse dos jogos da lista.
 As rotas do IGDB são só para admin, então até a simulação pede a senha (sem mostrar na
 tela). Rode de dentro de backend:
 
@@ -29,10 +34,12 @@ from typing import Any
 
 import httpx
 from aplicar_categorias import fetch_games
-from import_igdb_games import pick_match, search
+from import_igdb_games import pick_match, search, split_year
 from import_steam_games import API, login, normalize_title, read_password
 
 DEFAULT_SYNOPSES = Path(__file__).resolve().parent / "sinopses_catalogo.csv"
+# Nome atual → nome novo, para jogos que têm homônimo (o ano separa um do outro).
+RENAMES = {"God of War": "God of War (2018)"}
 
 
 def read_synopses(path: Path) -> dict[str, str]:
@@ -71,7 +78,7 @@ def main() -> None:
 
     synopses = read_synopses(args.sinopses)
     password = read_password(args.email)
-    counts = {"igdb": 0, "sinopse": 0, "sem_par": 0, "erro": 0}
+    counts = {"igdb": 0, "sinopse": 0, "nome": 0, "sem_par": 0, "erro": 0}
     notes: list[str] = []
     with httpx.Client(base_url=args.base_url.rstrip("/"), timeout=120) as client:
         games = fetch_games(client)
@@ -84,9 +91,13 @@ def main() -> None:
             new_synopsis = synopsis_change(game, synopses)
             if new_synopsis:
                 body["description"] = new_synopsis
+            title = RENAMES.get(game["title"], game["title"])
+            if title != game["title"]:
+                body["title"] = title
             if not args.sem_igdb and not game.get("igdb_id"):
+                name, name_year = split_year(title)
                 found, match = pick_match(
-                    search(client, game["title"]), game["title"], release_year(game)
+                    search(client, name), name, name_year or release_year(game)
                 )
                 if found == "exato" and match and match["igdb_id"] not in used:
                     body["igdb_id"] = match["igdb_id"]
@@ -96,8 +107,9 @@ def main() -> None:
                 time.sleep(args.delay)
             if not body:
                 continue
+            labels = {"description": "sinopse", "title": f"nome → {title}"}
             changes = ", ".join(
-                f"IGDB {body['igdb_id']}" if k == "igdb_id" else "sinopse" for k in body
+                f"IGDB {body['igdb_id']}" if k == "igdb_id" else labels[k] for k in body
             )
             if not args.simular:
                 resp = client.patch(f"{API}/games/{game['id']}", json=body)
@@ -108,6 +120,7 @@ def main() -> None:
                     continue
             counts["igdb"] += "igdb_id" in body
             counts["sinopse"] += "description" in body
+            counts["nome"] += "title" in body
             print(f"{prefix} ~ {game['title']}: {changes}", flush=True)
 
     verb = "seriam" if args.simular else "foram"
