@@ -104,11 +104,13 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
   - Backend: tabela `user_featured_games`, com posição, e as rotas `PUT /users/me/featured` e `GET /users/{id}/featured`.
   - Visual (proposta): bloco "Em destaque" logo abaixo do nome, com 3 capas lado a lado no formato da capa do jogo (2:3). Embaixo de cada capa, o nome do jogo e um selo: a nota que o dono deu ou o status da lista (ex.: "Jogando"). Tocar na capa abre o jogo.
   - Edição (no próprio perfil): botão "Editar" no bloco; casas numeradas 1º, 2º e 3º; casa vazia com "+ Adicionar"; busca nos jogos da lista do dono; "x" para tirar; segurar e arrastar para mudar a ordem. Sem destaques, o bloco não aparece para os outros.
-- **Listas da pessoa:**
-  - abas Jogando, Zerados, Quero jogar e Não gostei;
+- **Listas da pessoa, numa tela à parte:**
+  - no perfil, um botão "Ver lista de jogos", com o total de jogos, abre a tela "Jogos de <nome>";
+  - nessa tela ficam as abas Jogando, Zerados, Quero jogar e Não gostei, com uma grade de capas, e tocar num jogo abre a página dele;
   - backend: `GET /library/users/{id}`;
-  - nova opção de privacidade "Esconder minhas listas" (coluna `hide_library` em `users`), que só vale com o perfil privado, como a de esconder comentários.
-- Os comentários continuam embaixo, como hoje.
+  - nova opção de privacidade "Esconder minhas listas" (coluna `hide_library` em `users`), que só vale com o perfil privado, como a de esconder comentários. Com ela ligada, o botão não aparece.
+- **Análises em evidência:** logo abaixo dos destaques e do botão da lista, as análises da pessoa aparecem como cards: capa pequena, nome do jogo, estrelas, data, texto, curtidas e respostas. Os números do topo ficam numa linha só (seguidores, análises e média).
+- Ordem da tela: capa → foto e nome → Em destaque → Ver lista de jogos → Análises.
 
 **Publicação:** deploy no Render + EAS Update.
 
@@ -141,6 +143,6 @@ Etapa 0 → 1 → 2 → 3 → 4. A Etapa 4 pode vir logo depois da 0 se o compar
 1. **Tema:** muda o app do dono e também o perfil dele: quem abre o perfil vê a página com as cores do tema escolhido pelo dono.
 2. **Itens de "Conquista":** tudo vira item de loja (resgate/compra na loja), como os demais. Na fase de testes, grátis.
 3. **Jogos em destaque:** 3 jogos.
-4. **Listas no perfil público:** mostrar as 4 listas (Jogando, Zerados, Quero jogar, Não gostei). Ao deixar o perfil privado, uma opção esconde as listas, do mesmo jeito que a opção que hoje esconde os comentários.
+4. **Listas no perfil público:** as 4 listas (Jogando, Zerados, Quero jogar, Não gostei) ficam numa tela à parte, aberta pelo botão "Ver lista de jogos"; as análises ficam em evidência no perfil. Ao deixar o perfil privado, uma opção esconde as listas, do mesmo jeito que a opção que hoje esconde os comentários.
 5. **Cartão:** só a própria análise. Formato link fica para depois.
 6. **Capas:** o cartão usa a capa do jogo que já está no app (`cover_image_url`). Não há capas prontas de perfil.
