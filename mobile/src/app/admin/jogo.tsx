@@ -10,13 +10,15 @@ import ProfileField from "../../components/ProfileField";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useGames } from "../../context/GamesContext";
 import { api } from "../../services/api";
-import { ApiGame, ApiGameDraft } from "../../types";
+import { ApiGame, ApiGameDraft, ApiIgdbDraft } from "../../types";
 import CategoryPicker from "../../components/admin/CategoryPicker";
+import IgdbImport from "../../components/admin/IgdbImport";
 
 // Formulário de jogo do admin — rota "/admin/jogo" (novo) ou "/admin/jogo?id=<id>" (editar).
 // API: POST /api/v1/games, PATCH /api/v1/games/{id}.
 // "Importar da Steam" (só no novo): POST /api/v1/games/steam-import devolve o formulário
-// preenchido a partir do link da loja. Nada é salvo até tocar em "Cadastrar jogo".
+// preenchido a partir do link da loja. "Importar do IGDB" faz o mesmo pela busca no IGDB
+// (components/admin/IgdbImport). Nada é salvo até tocar em "Cadastrar jogo".
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,6 +50,8 @@ export default function AdminGameForm() {
   const [description, setDescription] = useState("");
   const [screenshots, setScreenshots] = useState<string[]>([]);
   const [steamAppId, setSteamAppId] = useState<number | null>(null);
+  const [igdbId, setIgdbId] = useState<number | null>(null);
+  const [summaryInEnglish, setSummaryInEnglish] = useState(false);
   const [steamLink, setSteamLink] = useState("");
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -71,6 +75,7 @@ export default function AdminGameForm() {
         setDescription(g.description ?? "");
         setScreenshots(g.screenshots ?? []);
         setSteamAppId(g.steam_app_id ?? null);
+        setIgdbId(g.igdb_id ?? null);
       })
       .catch((e) => setError(e.message ?? "Não foi possível carregar o jogo."))
       .finally(() => setLoading(false));
@@ -91,6 +96,8 @@ export default function AdminGameForm() {
       setDescription(draft.description ?? "");
       setScreenshots(draft.screenshots);
       setSteamAppId(draft.steam_app_id);
+      setIgdbId(null);
+      setSummaryInEnglish(false);
       // TEXTO EDITÁVEL
       setImportMessage({ ok: true, text: "Dados importados. Confira e toque em Cadastrar jogo." });
     } catch (e: any) {
@@ -98,6 +105,23 @@ export default function AdminGameForm() {
     } finally {
       setImporting(false);
     }
+  };
+
+  // Rascunho do IGDB: preenche tudo, inclusive categoria e estilos
+  const fillFromIgdb = (draft: ApiIgdbDraft) => {
+    setTitle(draft.title);
+    setGenre(draft.genre ?? "");
+    setCategory(draft.category ?? "");
+    setGameStyles(draft.styles ?? []);
+    setDeveloper(draft.developer ?? "");
+    setReleaseDate(draft.release_date ?? "");
+    setCoverUrl(draft.cover_image_url ?? "");
+    setDescription(draft.description ?? "");
+    setScreenshots(draft.screenshots);
+    setSteamAppId(draft.steam_app_id);
+    setIgdbId(draft.igdb_id);
+    setSummaryInEnglish(draft.description_in_english);
+    setError(null);
   };
 
   const removeScreenshot = (uri: string) => setScreenshots((list) => list.filter((s) => s !== uri));
@@ -125,6 +149,7 @@ export default function AdminGameForm() {
       description: orNull(description),
       screenshots,
       steam_app_id: steamAppId,
+      igdb_id: igdbId,
     };
     setSaving(true);
     setError(null);
@@ -134,7 +159,7 @@ export default function AdminGameForm() {
       await refresh();
       goBack();
     } catch (e: any) {
-      setError(e?.status === 409 ? "Esse jogo da Steam já está no catálogo." : e.message ?? "Não foi possível salvar o jogo.");
+      setError(e?.status === 409 ? "Esse jogo já está no catálogo." : e.message ?? "Não foi possível salvar o jogo.");
     } finally {
       setSaving(false);
     }
@@ -156,6 +181,9 @@ export default function AdminGameForm() {
           <ActivityIndicator color={colors.accent} />
         ) : (
           <>
+            {/* IMPORTAR DO IGDB — só ao cadastrar um jogo novo */}
+            {!isEdit && <IgdbImport onDraft={fillFromIgdb} />}
+
             {/* IMPORTAR DA STEAM — só ao cadastrar um jogo novo */}
             {!isEdit && (
               <View style={[styles.importBox, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -244,6 +272,15 @@ export default function AdminGameForm() {
               autoCapitalize="sentences"
               style={{ minHeight: 100 }}
             />
+            {summaryInEnglish && (
+              <View style={styles.warningRow}>
+                <Ionicons name="language-outline" size={14} color={colors.danger} />
+                {/* TEXTO EDITÁVEL */}
+                <Text style={[styles.warningText, { color: colors.danger }]}>
+                  Sinopse em inglês: traduza antes de salvar.
+                </Text>
+              </View>
+            )}
 
             {/* FOTOS DA GALERIA — o X tira a foto do jogo ao salvar */}
             {/* TEXTOS EDITÁVEIS */}
@@ -257,7 +294,7 @@ export default function AdminGameForm() {
                 {screenshots.map((uri) => (
                   <View key={uri}>
                     <Image
-                      source={{ uri: uri.replace(/\.1920x1080\.jpg$/, ".600x338.jpg") }}
+                      source={{ uri: uri.replace(/\.1920x1080\.jpg$/, ".600x338.jpg").replace("/t_1080p/", "/t_screenshot_med/") }}
                       style={[styles.shot, { backgroundColor: colors.card }]}
                       contentFit="cover"
                     />
@@ -318,6 +355,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  warningRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -6, marginBottom: 12 },
+  warningText: { fontSize: 12, flex: 1 },
   error: { fontSize: 12, marginBottom: 8 },
   saveButton: { borderRadius: 8, paddingVertical: 12, alignItems: "center", marginTop: 4 },
   saveText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },

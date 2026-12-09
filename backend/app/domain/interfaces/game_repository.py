@@ -13,6 +13,9 @@ class AbstractGameRepository(ABC):
     async def get_by_steam_app_id(self, app_id: int) -> Game | None: ...
 
     @abstractmethod
+    async def get_by_igdb_id(self, igdb_id: int) -> Game | None: ...
+
+    @abstractmethod
     async def get_by_title(self, title: str) -> Game | None:
         """Jogo com esse título, sem diferenciar maiúsculas."""
 

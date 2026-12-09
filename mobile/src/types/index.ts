@@ -185,7 +185,25 @@ export type ApiGame = {
   cover_image_url: string | null;
   screenshots?: string[];
   steam_app_id?: number | null; // número do jogo na Steam (APIs antigas não mandam)
+  igdb_id?: number | null; // número do jogo no IGDB (APIs antigas não mandam)
   created_at: string;
+};
+
+// Um resultado de GET /api/v1/games/igdb-search (só o que a lista mostra)
+export type ApiIgdbSearchResult = {
+  igdb_id: number;
+  title: string;
+  year: number | null;
+  cover_image_url: string | null;
+  platforms: string[];
+};
+
+// Resposta de POST /api/v1/games/igdb-import: formulário preenchido, ainda não salvo
+export type ApiIgdbDraft = Omit<ApiGame, "id" | "created_at" | "screenshots" | "steam_app_id" | "igdb_id"> & {
+  screenshots: string[];
+  steam_app_id: number | null;
+  igdb_id: number;
+  description_in_english: boolean; // o IGDB só tem sinopse em inglês
 };
 
 // Resposta de POST /api/v1/games/steam-import: formulário preenchido, ainda não salvo

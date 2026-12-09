@@ -1,6 +1,7 @@
 # Jogos do catálogo importados da Steam (scripts/import_steam_games.py).
 # Um número da Steam por linha; o texto depois do # é só para conferência.
 # Jogo que já está no catálogo é pulado, então pode rodar de novo sem duplicar.
+# 03/12/2026: tirados os 45 que já estavam no app (conferido com o catálogo de produção).
 
 # ── Lista pedida ──────────────────────────────────────
 304240    # Resident Evil
@@ -37,7 +38,6 @@
 2375550   # Like a Dragon Gaiden: The Man Who Erased His Name
 2072450   # Like a Dragon: Infinite Wealth
 3061810   # Like a Dragon: Pirate Yakuza in Hawaii
-2138710   # Sifu
 387290    # Ori and the Blind Forest: Definitive Edition
 1057090   # Ori and the Will of the Wisps
 421170    # Indivisible
@@ -46,8 +46,6 @@
 264710    # Subnautica
 848450    # Subnautica: Below Zero
 17390     # SPORE
-4000      # Garry's Mod
-250900    # The Binding of Isaac: Rebirth
 582550    # Passpartout: The Starving Artist
 787480    # Phoenix Wright: Ace Attorney Trilogy
 2187220   # Apollo Justice: Ace Attorney Trilogy
@@ -55,7 +53,6 @@
 774181    # Rhythm Doctor
 45760     # Ultra Street Fighter IV
 310950    # Street Fighter V
-1364780   # Street Fighter 6
 242700    # Injustice: Gods Among Us Ultimate Edition
 627270    # Injustice 2
 972660    # Spiritfarer: Edição Farewell
@@ -73,8 +70,6 @@
 1755580   # The Jackbox Party Starter
 2948640   # The Jackbox Survey Scramble
 307780    # Mortal Kombat X
-976310    # Mortal Kombat 11
-1971870   # Mortal Kombat 1
 240720    # Getting Over It with Bennett Foddy
 311690    # Enter the Gungeon
 470220    # UNO
@@ -86,7 +81,6 @@
 945360    # Among Us
 1180660   # Tell Me Why
 1097150   # Fall Guys
-1332010   # Stray
 1313140   # Cult of the Lamb
 204360    # Castle Crashers
 291860    # Pit People
@@ -96,7 +90,6 @@
 394310    # Punch Club
 1161590   # Punch Club 2: Fast Forward
 1577120   # The Quarry
-4001890   # How to Fish
 870780    # CONTROL Ultimate Edition
 1552550   # Castlevania Advance Collection
 2369900   # Castlevania Dominus Collection
@@ -115,32 +108,22 @@
 368360    # 60 Seconds!
 383870    # Firewatch
 298630    # The Escapists
-641990    # The Escapists 2
 391540    # Undertale
-105600    # Terraria
 239030    # Papers, Please
-3527290   # PEAK
-3241660   # R.E.P.O.
 751780    # Forager
 1817230   # Hi-Fi RUSH
 731490    # Crash Bandicoot N. Sane Trilogy
 1378990   # Crash Bandicoot 4: It’s About Time
 242550    # Rayman Legends
 207490    # Rayman Origins
-960090    # Bloons TD 6
-1888930   # The Last of Us Part I
-2531310   # The Last of Us Parte II Remastered
 461950    # Beat Cop
 475550    # Beholder
 331690    # Crossing Souls
 1292940   # Cube Escape Collection
 1388880   # Doki Doki Literature Club Plus!
-219740    # Don't Starve
-322330    # Don't Starve Together
 239820    # Game Dev Tycoon
 1568590   # Goose Goose Duck
 599140    # Graveyard Keeper
-976730    # Halo: The Master Chief Collection
 1240440   # Halo Infinite
 341800    # Keep Talking and Nobody Explodes
 249130    # LEGO Marvel Super Heroes
@@ -149,7 +132,6 @@
 389170    # A Lenda do Herói - Edição Definitiva
 221260    # Little Inferno
 24240     # PAYDAY The Heist
-218620    # PAYDAY 2
 1272080   # PAYDAY 3
 496890    # Replica
 218680    # Scribblenauts Unlimited
@@ -158,7 +140,6 @@
 40800     # Super Meat Boy
 646910    # The Crew 2
 2698940   # The Crew Motorfest
-1222680   # Need for Speed Heat
 1846380   # Need for Speed Unbound
 1262580   # Need for Speed Payback
 1328660   # Need for Speed Hot Pursuit Remastered
@@ -167,40 +148,19 @@
 297130    # Titan Souls
 437920    # Tricky Towers
 1016920   # Unrailed!
-438100    # VRChat
-962130    # Grounded
-2661300   # Grounded 2
 
 # ── 50 extras variados (sem conteúdo sexual) ──────────
-413150    # Stardew Valley
-367520    # Hollow Knight
-1030300   # Hollow Knight: Silksong
-1145360   # Hades
-268910    # Cuphead
-1426210   # It Takes Two
-2001120   # Split Fiction
 728880    # Overcooked! 2
-252950    # Rocket League
 1672970   # Minecraft Dungeons
 1868140   # DAVE THE DIVER
 1794680   # Vampire Survivors
 894020    # Death's Door
-753640    # Outer Wilds
 1055540   # A Short Hike
 837470    # Untitled Goose Game
-892970    # Valheim
 548430    # Deep Rock Galactic
-1172620   # Sea of Thieves: 2026 Edition
-1551360   # Forza Horizon 5
-227300    # Euro Truck Simulator 2
-255710    # Cities: Skylines
 493340    # Planet Coaster
-427520    # Factorio
-289070    # Sid Meier’s Civilization VI
-813780    # Age of Empires II: Definitive Edition
 508440    # Totally Accurate Battle Simulator
 477160    # Human Fall Flat
-648800    # Raft
 683320    # GRIS
 638230    # Journey
 501300    # What Remains of Edith Finch
@@ -212,13 +172,12 @@
 2198150   # Tiny Glade
 813230    # ANIMAL WELL
 2231450   # Pizza Tower
-1237970   # Titanfall 2
-1817070   # Marvel’s Spider-Man Remastered
-1895880   # Ratchet & Clank: Em Uma Outra Dimensão
 1599660   # Sackboy: Uma Grande Aventura
-990080    # Hogwarts Legacy
 646570    # Slay the Spire
 590380    # Into the Breach
-920210    # LEGO Star Wars: A Saga Skywalker
 1271700   # HOT WHEELS UNLEASHED
 582010    # Monster Hunter: World
+
+# ── Adicionados depois ────────────────────────────────
+283640    # Salt and Sanctuary
+500       # Left 4 Dead

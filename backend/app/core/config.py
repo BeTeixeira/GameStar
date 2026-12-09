@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     supabase_service_key: str = ""
     supabase_bucket: str = "profile-images"
 
+    # IGDB (importação de jogos pelo admin): app da Twitch. Vazio = importação desligada.
+    # Os valores ficam só no .env e no painel do Render, nunca no código.
+    igdb_client_id: str = ""
+    igdb_client_secret: str = ""
+
     # Sentry (opcional): sem DSN, nada é enviado
     sentry_dsn: str = ""
 

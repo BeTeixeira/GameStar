@@ -1,11 +1,14 @@
 import uuid
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import decode_access_token
+from app.domain.interfaces.igdb_store import AbstractIgdbStore
 from app.domain.interfaces.steam_store import AbstractSteamStore
 from app.domain.models.user import User, UserRole
 from app.infrastructure.database import (
@@ -15,6 +18,7 @@ from app.infrastructure.database import (
     run_after_commit,
     session_scope,
 )
+from app.infrastructure.igdb_store import IgdbStore
 from app.infrastructure.push import PushSender
 from app.infrastructure.repositories import (
     AdminStatsRepository,
@@ -39,6 +43,7 @@ from app.services import (
     FriendshipService,
     GameFriendsService,
     GameService,
+    IgdbImportService,
     LibraryService,
     ModerationService,
     NotificationService,
@@ -75,6 +80,23 @@ def get_steam_import_service(
     session: DbSession, store: Annotated[AbstractSteamStore, Depends(get_steam_store)]
 ) -> SteamImportService:
     return SteamImportService(store, GameRepository(session))
+
+
+@lru_cache
+def get_igdb_store() -> AbstractIgdbStore | None:
+    """Um cliente só para a API inteira: o token da Twitch fica guardado nele (em memória).
+    None quando as chaves não estão no ambiente: a importação responde "not configured"."""
+    if not settings.igdb_client_id or not settings.igdb_client_secret:
+        return None
+    return IgdbStore(settings.igdb_client_id, settings.igdb_client_secret)
+
+
+def get_igdb_import_service(
+    session: DbSession,
+    store: Annotated[AbstractIgdbStore | None, Depends(get_igdb_store)],
+    steam: Annotated[AbstractSteamStore, Depends(get_steam_store)],
+) -> IgdbImportService:
+    return IgdbImportService(store, GameRepository(session), steam)
 
 
 def get_feed_service(session: DbSession) -> FeedService:
@@ -174,6 +196,7 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 FeedServiceDep = Annotated[FeedService, Depends(get_feed_service)]
 SteamImportServiceDep = Annotated[SteamImportService, Depends(get_steam_import_service)]
+IgdbImportServiceDep = Annotated[IgdbImportService, Depends(get_igdb_import_service)]
 LibraryServiceDep = Annotated[LibraryService, Depends(get_library_service)]
 BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]
 FriendshipServiceDep = Annotated[FriendshipService, Depends(get_friendship_service)]

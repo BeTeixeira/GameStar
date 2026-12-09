@@ -22,6 +22,10 @@ class GameRepository(AbstractGameRepository):
         result = await self._session.execute(select(Game).where(Game.steam_app_id == app_id))
         return result.scalar_one_or_none()
 
+    async def get_by_igdb_id(self, igdb_id: int) -> Game | None:
+        result = await self._session.execute(select(Game).where(Game.igdb_id == igdb_id))
+        return result.scalar_one_or_none()
+
     async def get_by_title(self, title: str) -> Game | None:
         result = await self._session.execute(
             select(Game).where(func.lower(Game.title) == title.strip().lower()).limit(1)

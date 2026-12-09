@@ -52,6 +52,8 @@ UptimeRobot ──a cada 5 min──> /health/db   (mantém Render e Supabase ac
 | `LOG_JSON` | `true` |
 | `PUSH_ENABLED` | `true` |
 | `SENTRY_DSN` | opcional |
+| `IGDB_CLIENT_ID` | opcional: Client ID do app na Twitch (importar do IGDB) |
+| `IGDB_CLIENT_SECRET` | opcional: Client Secret do mesmo app (quem cola é o dono da conta) |
 
 5. **Create Web Service**. O primeiro deploy leva alguns minutos; as migrações rodam
    sozinhas. Teste `https://gamestar-api.onrender.com/health/db` → `{"status":"ok","database":"ok"}`.
