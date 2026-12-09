@@ -6,7 +6,7 @@ Este arquivo é uma foto: o catálogo vivo está na API (`GET /api/v1/games`). P
 
 ## Como cadastrar um jogo
 
-**Um jogo de cada vez (app):** entre com a conta admin; na Visão geral, toque no atalho de adicionar jogo (ou use a aba Jogos).
+**Um jogo de cada vez (app):** entre com a conta admin; na Visão geral, toque em **Novo jogo** (ou use a aba Jogos).
 
 1. Use **Importar da Steam** (link ou número da loja) ou **Importar do IGDB** (busca pelo nome ou link `igdb.com/games/...`). O formulário vem preenchido: nome, capa, fotos, data, desenvolvedora, categoria, estilos e sinopse.
 2. Confira a **categoria** e os **estilos** (até 3). A sugestão automática do IGDB às vezes erra (ex.: Zelda como Quebra-Cabeça).
