@@ -421,9 +421,9 @@ export default function Perfil() {
           </Text>
         )}
 
-        {/* ATALHO DE NAVEGAÇÃO — especialista vê a própria vitrine (tela /perfil-publico/[id]);
-            conta normal abre o pedido para virar especialista (tela /pedir-especialista). */}
-        {isExpert ? (
+        {/* ATALHO DE NAVEGAÇÃO — especialista vê a própria vitrine (tela /perfil-publico/[id]).
+            O pedido para virar especialista fica mais abaixo, depois dos dados pessoais. */}
+        {isExpert && (
           <TouchableOpacity
             onPress={() => router.push(`/perfil-publico/${user.id}`)}
             style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
@@ -431,15 +431,7 @@ export default function Perfil() {
             <Ionicons name="eye-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
             <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ver como meus seguidores me veem</Text>
           </TouchableOpacity>
-        ) : user?.role === "user" ? (
-          <TouchableOpacity
-            onPress={() => router.push("/pedir-especialista")}
-            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
-          >
-            <Ionicons name="ribbon-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
-            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Quero ser especialista</Text>
-          </TouchableOpacity>
-        ) : null}
+        )}
 
         {/* ================= BADGES EQUIPADAS (até 6) ================= */}
         <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline">
@@ -535,6 +527,17 @@ export default function Perfil() {
             placeholder="Conte um pouco sobre você e os jogos que curte"
           />
         </SectionCard>
+
+        {/* PEDIDO DE ESPECIALISTA — conta normal abre a tela /pedir-especialista. TEXTO EDITÁVEL */}
+        {user?.role === "user" && (
+          <TouchableOpacity
+            onPress={() => router.push("/pedir-especialista")}
+            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
+          >
+            <Ionicons name="ribbon-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Quero ser especialista</Text>
+          </TouchableOpacity>
+        )}
 
         {/* ================= 3. NOTIFICAÇÕES ================= */}
         <SectionCard title="Notificações" icon="notifications-outline">
@@ -772,7 +775,7 @@ function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps)
 const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 32 },
   headerCard: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginBottom: 12 },
-  // Fundo na proporção BANNER_RATIO (16:9, a mesma da tela "Ajustar fundo")
+  // Fundo na proporção BANNER_RATIO (3:2, a mesma da tela "Ajustar fundo")
   banner: { aspectRatio: BANNER_RATIO, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   // marginBottom: sobe o conteúdo acima da parte do fundo coberta pela foto (42 = metade do avatar)
   bannerEmpty: { alignItems: "center", gap: 4, opacity: 0.85, marginBottom: 42 },

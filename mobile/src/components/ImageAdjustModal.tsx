@@ -9,7 +9,7 @@ import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, offsetToCrop, round
 
 type Props = {
   visible: boolean;
-  kind: "avatar" | "banner"; // avatar = quadro redondo; banner = fundo 16:9
+  kind: "avatar" | "banner"; // avatar = quadro redondo; banner = fundo 3:2
   uri: string | null; // imagem escolhida agora (arquivo local) ou a que já está no perfil
   initialCrop: ImageCrop | null;
   saving?: boolean;

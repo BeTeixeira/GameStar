@@ -196,7 +196,7 @@ export default function PerfilPublico() {
 const styles = StyleSheet.create({
   content: { padding: 14, gap: 12 },
   identity: { flexDirection: "row", alignItems: "center", gap: 12 },
-  // BANNER_RATIO (16:9), a mesma proporção do fundo no próprio perfil e da tela "Ajustar fundo"
+  // BANNER_RATIO (3:2), a mesma proporção do fundo no próprio perfil e da tela "Ajustar fundo"
   banner: { width: "100%", aspectRatio: BANNER_RATIO, borderRadius: 10, overflow: "hidden" },
   tag: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
