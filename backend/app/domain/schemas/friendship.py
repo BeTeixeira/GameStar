@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.domain.schemas.user import ImageCrop
+
 
 class FriendRequestCreate(BaseModel):
     username: str = Field(..., min_length=1, max_length=50)
@@ -13,6 +15,7 @@ class FriendUser(BaseModel):
     id: uuid.UUID
     username: str
     avatar_url: str | None = None
+    avatar_crop: ImageCrop | None = None
 
 
 class FriendResponse(BaseModel):

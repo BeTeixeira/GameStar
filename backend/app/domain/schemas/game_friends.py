@@ -2,6 +2,8 @@ import uuid
 
 from pydantic import BaseModel
 
+from app.domain.schemas.user import ImageCrop
+
 
 class GameFriend(BaseModel):
     model_config = {"from_attributes": True}
@@ -10,6 +12,7 @@ class GameFriend(BaseModel):
     username: str
     display_name: str | None = None
     avatar_url: str | None = None
+    avatar_crop: ImageCrop | None = None
 
 
 class GameFriendsSummary(BaseModel):

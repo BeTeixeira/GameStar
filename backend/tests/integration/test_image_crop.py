@@ -1,8 +1,9 @@
 """Enquadramento da foto e do fundo do perfil (posição e zoom guardados, imagem intacta)."""
 
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.integration.helpers import API, register_and_login
+from tests.integration.helpers import API, create_game, make_admin, register_and_login
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -65,3 +66,27 @@ async def test_new_image_resets_its_crop(client: AsyncClient) -> None:
 
     resp = await client.delete(f"{API}/users/me/banner", headers=headers)
     assert resp.json()["banner_crop"] is None
+
+
+async def test_crop_goes_with_the_avatar_in_friends_and_reviews(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    admin_id, admin = await register_and_login(client, "enquadra_admin")
+    await make_admin(db_session, admin_id)
+    game_id = await create_game(client, admin)
+    _, ana = await register_and_login(client, "enquadra_ana")
+    _, beto = await register_and_login(client, "enquadra_beto")
+    crop = {"x": -0.3, "y": 0.2, "zoom": 1.5}
+    await client.patch(f"{API}/users/me", json={"avatar_crop": crop}, headers=ana)
+
+    resp = await client.post(
+        f"{API}/reviews", json={"game_id": game_id, "rating": 8, "body": "bom"}, headers=ana
+    )
+    assert resp.json()["avatar_crop"] == crop
+    resp = await client.get(f"{API}/reviews/game/{game_id}", headers=beto)
+    assert resp.json()[0]["avatar_crop"] == crop
+
+    resp = await client.post(
+        f"{API}/friends/requests", json={"username": "enquadra_ana"}, headers=beto
+    )
+    assert resp.json()["user"]["avatar_crop"] == crop
