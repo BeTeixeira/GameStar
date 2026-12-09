@@ -27,6 +27,21 @@ def _blank_to_none(value: object) -> object:
     return value
 
 
+# Limites do enquadramento: x/y de -1 (borda esquerda/de cima) a 1 (direita/de baixo),
+# 0 = centro; zoom abaixo de 1 mostra a imagem inteira com sobra, acima aproxima
+CROP_OFFSET_LIMIT = 1.0
+CROP_ZOOM_MIN = 0.2
+CROP_ZOOM_MAX = 5.0
+
+
+class ImageCrop(BaseModel):
+    """Enquadramento da foto ou do fundo do perfil (o app aplica na hora de mostrar)."""
+
+    x: float = Field(..., ge=-CROP_OFFSET_LIMIT, le=CROP_OFFSET_LIMIT)
+    y: float = Field(..., ge=-CROP_OFFSET_LIMIT, le=CROP_OFFSET_LIMIT)
+    zoom: float = Field(..., ge=CROP_ZOOM_MIN, le=CROP_ZOOM_MAX)
+
+
 class UserCreate(BaseModel):
     """Cadastro público: cria sempre conta normal. Conta especialista não é criada
     por aqui (terá um fluxo próprio, com confirmação)."""
@@ -49,6 +64,9 @@ class UserUpdate(BaseModel):
     notify_recommendations: bool | None = None
     private_profile: bool | None = None
     hide_game_comments: bool | None = None
+    # null = volta ao enquadramento padrão
+    avatar_crop: ImageCrop | None = None
+    banner_crop: ImageCrop | None = None
     # Só conta especialista (o service recusa para conta normal)
     company: str | None = Field(None, max_length=80)
     expertise_area: ExpertArea | None = None
@@ -115,6 +133,8 @@ class UserResponse(BaseModel):
     bio: str | None = None
     avatar_url: str | None = None
     banner_url: str | None = None
+    avatar_crop: ImageCrop | None = None
+    banner_crop: ImageCrop | None = None
     private_profile: bool = False
     account_type: AccountType = AccountType.normal
     expertise_area: ExpertArea | None = None
@@ -138,6 +158,8 @@ class PublicProfile(BaseModel):
     display_name: str | None = None
     avatar_url: str | None = None
     banner_url: str | None = None
+    avatar_crop: ImageCrop | None = None
+    banner_crop: ImageCrop | None = None
     bio: str | None = None
     account_type: AccountType = AccountType.normal
     expertise_area: ExpertArea | None = None

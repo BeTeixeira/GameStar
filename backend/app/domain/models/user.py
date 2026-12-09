@@ -3,7 +3,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
+from sqlalchemy import JSON, Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
@@ -70,6 +70,10 @@ class User(Base):
     # Caminho relativo servido pela API (ex: "/uploads/avatars/<uuid>.gif"); GIFs ficam animados
     avatar_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     banner_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Enquadramento escolhido no app ({"x", "y", "zoom"}); a imagem guardada fica intacta,
+    # assim o GIF continua animado e dá para reajustar sem enviar de novo
+    avatar_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
+    banner_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
 
     # Preferências (só o próprio usuário vê)
     notify_friend_requests: Mapped[bool] = mapped_column(
