@@ -132,6 +132,8 @@ def print_plan(plan: Plan) -> None:
 
 
 def main() -> None:
+    # nomes com letras gregas e afins quebravam o print no terminal do Windows
+    sys.stdout.reconfigure(errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
