@@ -73,7 +73,7 @@ export default function CommentCard({
           accessibilityRole="link"
           accessibilityLabel={`Perfil de ${review.author}`}
         >
-          <Avatar avatarUrl={review.avatarUrl} name={review.author} size={34} />
+          <Avatar avatarUrl={review.avatarUrl} crop={review.avatarCrop} name={review.author} size={34} />
           <View style={{ flex: 1 }}>
             <View style={styles.nameRow}>
               <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>

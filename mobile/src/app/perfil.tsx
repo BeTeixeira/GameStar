@@ -9,18 +9,19 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ProfileImage, useAuth } from "../context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
 import { ApiError, LocalFile, api, mediaUrl } from "../services/api";
-import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea } from "../types";
+import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, ImageCrop } from "../types";
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
 import Avatar from "../components/Avatar";
+import CroppedImage from "../components/CroppedImage";
+import ImageAdjustModal from "../components/ImageAdjustModal";
 import SectionCard from "../components/SectionCard";
 import ProfileField from "../components/ProfileField";
 import SelectField from "../components/SelectField";
@@ -54,8 +55,8 @@ function friendlyError(e: any): string {
   return msg || "Algo deu errado. Tente de novo.";
 }
 
-// Abre a galeria e devolve o arquivo escolhido. Sem recorte (allowsEditing):
-// recortar transformaria o GIF em imagem parada.
+// Abre a galeria e devolve o arquivo escolhido. Sem o recorte do Android (allowsEditing),
+// que transformaria o GIF em imagem parada: o ajuste é feito na tela "Ajustar foto".
 async function pickImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
@@ -95,6 +96,13 @@ export default function Perfil() {
   const [uploading, setUploading] = useState<ProfileImage | null>(null);
   const [imageMessage, setImageMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [removeImageOpen, setRemoveImageOpen] = useState<ProfileImage | null>(null);
+  // Tela "Ajustar foto": file = imagem nova ainda não enviada; sem file = reajustar a atual
+  const [adjust, setAdjust] = useState<{
+    kind: ProfileImage;
+    uri: string;
+    file: LocalFile | null;
+    crop: ImageCrop | null;
+  } | null>(null);
 
   // ---------- dados pessoais, notificações e privacidade ----------
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -174,11 +182,31 @@ export default function Perfil() {
       setImageMessage({ ok: false, text: `Imagem muito grande (máx. ${MAX_MB[kind]} MB).` });
       return;
     }
+    // antes de enviar, a pessoa ajusta o enquadramento
+    setAdjust({ kind, uri: asset.uri, file: toLocalFile(asset), crop: null });
+  }
+
+  // Segurar a foto ou o fundo: reajustar a imagem que já está no perfil
+  function adjustCurrent(kind: ProfileImage) {
+    const url = mediaUrl(kind === "avatar" ? user?.avatarUrl ?? null : user?.bannerUrl ?? null);
+    if (!url) return;
+    setImageMessage(null);
+    setAdjust({ kind, uri: url, file: null, crop: kind === "avatar" ? user?.avatarCrop ?? null : user?.bannerCrop ?? null });
+  }
+
+  async function saveAdjust(crop: ImageCrop) {
+    if (!adjust) return;
+    const { kind, file } = adjust;
     setUploading(kind);
     try {
-      await setImage(kind, toLocalFile(asset));
+      // imagem nova: envia primeiro (a API zera o enquadramento) e depois guarda o novo
+      if (file) await setImage(kind, file);
+      await updateProfile(kind === "avatar" ? { avatar_crop: crop } : { banner_crop: crop });
+      setAdjust(null);
+      // TEXTO EDITÁVEL
       setImageMessage({ ok: true, text: kind === "avatar" ? "Foto atualizada." : "Fundo atualizado." });
     } catch (e) {
+      setAdjust(null);
       setImageMessage({ ok: false, text: friendlyError(e) });
     } finally {
       setUploading(null);
@@ -304,13 +332,13 @@ export default function Perfil() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => changeImage("banner")}
-            // segurar remove o fundo atual
-            onLongPress={user.bannerUrl ? () => setRemoveImageOpen("banner") : undefined}
+            // segurar ajusta (ou remove) o fundo atual
+            onLongPress={user.bannerUrl ? () => adjustCurrent("banner") : undefined}
             disabled={!!uploading}
           >
             <View style={[styles.banner, { backgroundColor: colors.pillActive }]}>
               {bannerUri ? (
-                <Image source={{ uri: bannerUri }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+                <CroppedImage uri={bannerUri} crop={user.bannerCrop} />
               ) : (
                 <View style={styles.bannerEmpty}>
                   <Ionicons name="image-outline" size={22} color="#FFFFFF" />
@@ -325,12 +353,12 @@ export default function Perfil() {
           <View style={styles.identity}>
             <TouchableOpacity
               onPress={() => changeImage("avatar")}
-              // segurar remove a foto atual
-              onLongPress={user.avatarUrl ? () => setRemoveImageOpen("avatar") : undefined}
+              // segurar ajusta (ou remove) a foto atual
+              onLongPress={user.avatarUrl ? () => adjustCurrent("avatar") : undefined}
               activeOpacity={0.85}
               disabled={!!uploading}
             >
-              <Avatar avatarUrl={user.avatarUrl} name={shownName} size={84} borderColor={colors.card} />
+              <Avatar avatarUrl={user.avatarUrl} crop={user.avatarCrop} name={shownName} size={84} borderColor={colors.card} />
               <View style={[styles.cameraBadge, { backgroundColor: colors.accent, borderColor: colors.card }]}>
                 {uploading === "avatar" ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -381,9 +409,9 @@ export default function Perfil() {
           </View>
         </View>
 
-        {/* FOTO E FUNDO — toque para trocar, segure para remover. TEXTO EDITÁVEL */}
+        {/* FOTO E FUNDO — toque para trocar, segure para ajustar ou remover. TEXTO EDITÁVEL */}
         <Text style={[styles.helper, styles.imageHint, { color: colors.textSecondary }]}>
-          Toque na foto ou no fundo para trocar e segure para remover. PNG, JPG, WebP ou GIF animado (foto até{" "}
+          Toque na foto ou no fundo para trocar e segure para ajustar ou remover. PNG, JPG, WebP ou GIF animado (foto até{" "}
           {MAX_MB.avatar} MB, fundo até {MAX_MB.banner} MB).
         </Text>
         {imageMessage && (
@@ -690,6 +718,24 @@ export default function Perfil() {
           isPassword
         />
       </ConfirmModal>
+      <ImageAdjustModal
+        visible={!!adjust}
+        kind={adjust?.kind ?? "avatar"}
+        uri={adjust?.uri ?? null}
+        initialCrop={adjust?.crop ?? null}
+        saving={!!uploading}
+        onCancel={() => setAdjust(null)}
+        onSave={saveAdjust}
+        onRemove={
+          adjust && !adjust.file
+            ? () => {
+                const kind = adjust.kind;
+                setAdjust(null);
+                setRemoveImageOpen(kind);
+              }
+            : undefined
+        }
+      />
     </Screen>
   );
 }
@@ -725,7 +771,8 @@ function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps)
 const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 32 },
   headerCard: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginBottom: 12 },
-  banner: { height: 120, justifyContent: "center", alignItems: "center" },
+  // Fundo na proporção 3:1 (a mesma da tela "Ajustar fundo")
+  banner: { aspectRatio: 3, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   // marginBottom: sobe o conteúdo acima da parte do fundo coberta pela foto (42 = metade do avatar)
   bannerEmpty: { alignItems: "center", gap: 4, opacity: 0.85, marginBottom: 42 },
   bannerHint: { color: "#FFFFFF", fontSize: 11 },

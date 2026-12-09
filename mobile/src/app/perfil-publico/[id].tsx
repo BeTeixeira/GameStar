@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Screen from "../../components/Screen";
 import BackBar from "../../components/BackBar";
 import Avatar from "../../components/Avatar";
+import CroppedImage from "../../components/CroppedImage";
 import StatTile from "../../components/StatTile";
 import ProfileGameSection from "../../components/ProfileGameSection";
 import ModerationActions from "../../components/moderation/ModerationActions";
@@ -100,16 +100,11 @@ export default function PerfilPublico() {
           {/* FUNDO DO PERFIL — o mesmo que a pessoa escolheu no próprio perfil (GIF continua animado) */}
           {!!mediaUrl(profile.banner_url) && (
             <View style={[styles.banner, { backgroundColor: colors.card }]}>
-              <Image
-                source={{ uri: mediaUrl(profile.banner_url)! }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                autoplay
-              />
+              <CroppedImage uri={mediaUrl(profile.banner_url)!} crop={profile.banner_crop ?? null} />
             </View>
           )}
           <View style={styles.identity}>
-            <Avatar avatarUrl={profile.avatar_url} name={name} size={64} />
+            <Avatar avatarUrl={profile.avatar_url} crop={profile.avatar_crop} name={name} size={64} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{name}</Text>
               {isExpert && (
@@ -200,7 +195,8 @@ export default function PerfilPublico() {
 const styles = StyleSheet.create({
   content: { padding: 14, gap: 12 },
   identity: { flexDirection: "row", alignItems: "center", gap: 12 },
-  banner: { width: "100%", height: 120, borderRadius: 10, overflow: "hidden" },
+  // 3:1, a mesma proporção do fundo no próprio perfil e da tela "Ajustar fundo"
+  banner: { width: "100%", aspectRatio: 3, borderRadius: 10, overflow: "hidden" },
   tag: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10 },

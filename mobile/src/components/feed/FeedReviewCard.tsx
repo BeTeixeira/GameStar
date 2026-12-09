@@ -58,7 +58,7 @@ export default function FeedReviewCard({
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={styles.authorRow}>
           <TouchableOpacity onPress={onOpenProfile} style={styles.author} hitSlop={6} accessibilityLabel={`Perfil de ${r.author}`}>
-            <Avatar avatarUrl={review.avatar_url ?? null} name={r.author} size={38} />
+            <Avatar avatarUrl={review.avatar_url ?? null} crop={review.avatar_crop} name={r.author} size={38} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.authorName, { color: colors.textPrimary }]} numberOfLines={1}>
                 {r.author}

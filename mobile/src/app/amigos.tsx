@@ -138,6 +138,7 @@ export default function Amigos() {
     <FriendCard
       username={item.user.username}
       avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
       onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
       // TEXTO EDITÁVEL
       info={`Amigos desde ${formatDate(item.since)}`}
@@ -156,6 +157,7 @@ export default function Amigos() {
       <FriendCard
         username={item.user.username}
         avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Quer ser seu amigo" // TEXTO EDITÁVEL
         actions={
@@ -173,6 +175,7 @@ export default function Amigos() {
       <FriendCard
         username={item.user.username}
         avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Pedido enviado — aguardando" // TEXTO EDITÁVEL
         actions={iconButton("close-circle-outline", colors.textSecondary, () =>

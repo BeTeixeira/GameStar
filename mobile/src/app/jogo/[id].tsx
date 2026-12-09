@@ -541,6 +541,7 @@ export default function DetalheJogo() {
       ) : (
         <CommentComposerBar
           avatarUrl={user?.avatarUrl ?? null}
+          avatarCrop={user?.avatarCrop}
           name={user?.displayName || user?.username || "Você"}
           // TEXTOS EDITÁVEIS
           label={myReview ? "Editar seu comentário" : isExpert ? "Deixar comentário especialista" : "Escreva um comentário…"}

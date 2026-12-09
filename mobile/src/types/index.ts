@@ -21,6 +21,10 @@ export const EXPERT_AREA_LABELS = Object.fromEntries(EXPERT_AREAS.map((a) => [a.
   string
 >;
 
+// Enquadramento de uma foto ou fundo (GET/PATCH /users/me): x e y de -1 a 1 (0 = centro),
+// zoom 1 = preenche o quadro; menor que 1 mostra a imagem inteira. Veja src/utils/crop.ts.
+export type ImageCrop = { x: number; y: number; zoom: number };
+
 export type AuthUser = {
   id: string;
   username: string;
@@ -30,6 +34,8 @@ export type AuthUser = {
   bio: string | null;
   avatarUrl: string | null; // caminho relativo na API; use mediaUrl() para exibir
   bannerUrl: string | null;
+  avatarCrop: ImageCrop | null; // enquadramento escolhido em "Ajustar foto" (null = centralizada)
+  bannerCrop: ImageCrop | null;
   notifyFriendRequests: boolean;
   notifyComments: boolean;
   notifyRecommendations: boolean;
@@ -53,6 +59,8 @@ export type ApiMe = {
   bio: string | null;
   avatar_url: string | null;
   banner_url: string | null;
+  avatar_crop?: ImageCrop | null; // APIs antigas não mandam
+  banner_crop?: ImageCrop | null;
   notify_friend_requests: boolean;
   notify_comments: boolean;
   notify_recommendations: boolean;
@@ -75,6 +83,8 @@ export function mapApiMe(u: ApiMe): AuthUser {
     bio: u.bio,
     avatarUrl: u.avatar_url,
     bannerUrl: u.banner_url,
+    avatarCrop: u.avatar_crop ?? null,
+    bannerCrop: u.banner_crop ?? null,
     notifyFriendRequests: u.notify_friend_requests,
     notifyComments: u.notify_comments,
     notifyRecommendations: u.notify_recommendations,
@@ -118,6 +128,7 @@ export type Review = {
   gameTitle: string | null;
   gameCover: string | null;
   avatarUrl: string | null;
+  avatarCrop: ImageCrop | null;
   isSpoiler: boolean; // texto escondido até a pessoa tocar
   likeCount: number; // curtidas ("útil")
   likedByMe: boolean;
@@ -150,6 +161,8 @@ export type ApiPublicProfile = {
   display_name: string | null;
   avatar_url: string | null;
   banner_url?: string | null; // fundo do perfil (APIs antigas não mandam)
+  avatar_crop?: ImageCrop | null; // enquadramentos (APIs antigas não mandam)
+  banner_crop?: ImageCrop | null;
   bio: string | null;
   account_type: AccountType;
   expertise_area: ExpertArea | null;
@@ -221,6 +234,7 @@ export type ApiReview = {
   username: string | null;
   display_name: string | null;
   avatar_url?: string | null; // foto do autor (APIs antigas não mandam)
+  avatar_crop?: ImageCrop | null;
   is_expert: boolean;
   expertise_area: ExpertArea | null;
   title: string | null;
@@ -242,7 +256,13 @@ export type ApiGameFriendsSummary = {
   friend_count: number;
   friend_average: number | null; // escala 1–10
   playing_now: number;
-  friends: { id: string; username: string; display_name: string | null; avatar_url: string | null }[];
+  friends: {
+    id: string;
+    username: string;
+    display_name: string | null;
+    avatar_url: string | null;
+    avatar_crop?: ImageCrop | null;
+  }[];
 };
 
 // Resposta de GET /api/v1/feed: comentários sorteados e, se pedidos, convites para avaliar
@@ -366,7 +386,12 @@ export type ApiLibraryEntry = {
   updated_at: string;
 };
 
-export type ApiFriendUser = { id: string; username: string; avatar_url?: string | null };
+export type ApiFriendUser = {
+  id: string;
+  username: string;
+  avatar_url?: string | null;
+  avatar_crop?: ImageCrop | null; // APIs antigas não mandam
+};
 
 export type ApiFriend = {
   friendship_id: string;
@@ -423,6 +448,7 @@ export function mapApiReview(r: ApiReview): Review {
     gameTitle: r.game_title,
     gameCover: r.game_cover_url,
     avatarUrl: r.avatar_url ?? null,
+    avatarCrop: r.avatar_crop ?? null,
     isSpoiler: r.is_spoiler ?? false,
     likeCount: r.like_count ?? 0,
     likedByMe: r.liked_by_me ?? false,
