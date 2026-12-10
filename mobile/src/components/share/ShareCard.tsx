@@ -165,8 +165,8 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
             }}
           >
             <View style={{ alignSelf: "flex-start" }}>{logo}</View>
-            {/* capa do jogo em retângulo, com recuo em cima e sem moldura */}
-            <View style={[styles.storyCover, { width: 312 * u, height: 190 * u, borderRadius: 16 * u, marginTop: 6 * u }]}>
+            {/* capa do jogo em pé (2:3, igual ao catálogo), centralizada e com recuo em cima */}
+            <View style={[styles.storyCover, { width: 130 * u, height: 195 * u, borderRadius: 12 * u, marginTop: 6 * u }]}>
               {coverImage}
             </View>
             <T style={{ color: "#FFFFFF", fontSize: 20 * u, fontWeight: "800", lineHeight: 25 * u, marginTop: 4 * u }} numberOfLines={2}>
