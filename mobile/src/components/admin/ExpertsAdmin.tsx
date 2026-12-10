@@ -139,7 +139,7 @@ export default function ExpertsAdmin() {
             disabled={loading}
             style={[styles.primary, { backgroundColor: colors.accent }]}
           >
-            <Text style={styles.primaryText}>{isExpert ? "Salvar área de atuação" : "Tornar especialista"}</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>{isExpert ? "Salvar área de atuação" : "Tornar especialista"}</Text>
           </TouchableOpacity>
           {isExpert && (
             <TouchableOpacity

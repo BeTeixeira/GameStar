@@ -23,6 +23,7 @@ from app.infrastructure.push import PushSender
 from app.infrastructure.repositories import (
     AdminStatsRepository,
     BadgeRepository,
+    CosmeticRepository,
     ExpertRequestRepository,
     FollowRepository,
     FriendshipRepository,
@@ -37,6 +38,7 @@ from app.infrastructure.steam_store import SteamStore
 from app.services import (
     AdminService,
     BadgeService,
+    CosmeticService,
     ExpertRequestService,
     FeedService,
     FollowService,
@@ -48,6 +50,7 @@ from app.services import (
     ModerationService,
     NotificationService,
     ReviewService,
+    ShowcaseService,
     SteamImportService,
     UserService,
 )
@@ -111,6 +114,19 @@ def get_library_service(session: DbSession) -> LibraryService:
 
 def get_badge_service(session: DbSession) -> BadgeService:
     return BadgeService(BadgeRepository(session), UserRepository(session))
+
+
+def get_showcase_service(session: DbSession) -> ShowcaseService:
+    return ShowcaseService(
+        UserRepository(session),
+        GameRepository(session),
+        LibraryRepository(session),
+        FriendshipRepository(session),
+    )
+
+
+def get_cosmetic_service(session: DbSession) -> CosmeticService:
+    return CosmeticService(CosmeticRepository(session), UserRepository(session))
 
 
 async def _delete_dead_push_tokens(tokens: list[str]) -> None:
@@ -199,6 +215,8 @@ SteamImportServiceDep = Annotated[SteamImportService, Depends(get_steam_import_s
 IgdbImportServiceDep = Annotated[IgdbImportService, Depends(get_igdb_import_service)]
 LibraryServiceDep = Annotated[LibraryService, Depends(get_library_service)]
 BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]
+ShowcaseServiceDep = Annotated[ShowcaseService, Depends(get_showcase_service)]
+CosmeticServiceDep = Annotated[CosmeticService, Depends(get_cosmetic_service)]
 FriendshipServiceDep = Annotated[FriendshipService, Depends(get_friendship_service)]
 FollowServiceDep = Annotated[FollowService, Depends(get_follow_service)]
 

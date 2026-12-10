@@ -2,21 +2,23 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useAppTheme } from "../theme/ThemeContext";
 import Avatar from "./Avatar";
+import { ImageCrop } from "../types";
 
 type Props = {
   username: string;
   avatarUrl?: string | null; // caminho da foto vindo da API; sem foto: iniciais
+  avatarCrop?: ImageCrop | null;
   info: string; // TEXTO — subtítulo (ex: "Amigos desde 30/09/2026")
   onPressName?: () => void; // toque no nome abre o perfil
   actions?: React.ReactNode; // botões à direita (aceitar, recusar, remover...)
 };
 
-export default function FriendCard({ username, avatarUrl, info, onPressName, actions }: Props) {
+export default function FriendCard({ username, avatarUrl, avatarCrop, info, onPressName, actions }: Props) {
   const { colors } = useAppTheme();
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-      <Avatar avatarUrl={avatarUrl ?? null} name={username} size={36} />
+      <Avatar avatarUrl={avatarUrl ?? null} crop={avatarCrop} name={username} size={36} />
 
       <View style={{ flex: 1 }}>
         <TouchableOpacity disabled={!onPressName} onPress={onPressName} hitSlop={6} style={{ alignSelf: "flex-start" }}>

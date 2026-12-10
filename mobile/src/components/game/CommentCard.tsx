@@ -33,6 +33,7 @@ type Props = {
   onToggleFollow?: () => void;
   onToggleLike: () => void;
   onMenu: () => void;
+  onShare?: () => void; // só nas avaliações da própria pessoa: abre o cartão de compartilhar
 };
 
 export default function CommentCard({
@@ -48,6 +49,7 @@ export default function CommentCard({
   onToggleFollow,
   onToggleLike,
   onMenu,
+  onShare,
 }: Props) {
   const { colors } = useAppTheme();
   const [revealed, setRevealed] = useState(revealByDefault);
@@ -73,7 +75,7 @@ export default function CommentCard({
           accessibilityRole="link"
           accessibilityLabel={`Perfil de ${review.author}`}
         >
-          <Avatar avatarUrl={review.avatarUrl} name={review.author} size={34} />
+          <Avatar avatarUrl={review.avatarUrl} crop={review.avatarCrop} name={review.author} size={34} />
           <View style={{ flex: 1 }}>
             <View style={styles.nameRow}>
               <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -107,7 +109,7 @@ export default function CommentCard({
               ]}
             >
               <Text
-                style={{ fontSize: 11, fontWeight: "600", color: following ? "#FFFFFF" : colors.accent }}
+                style={{ fontSize: 11, fontWeight: "600", color: following ? colors.onAccent : colors.accent }}
                 maxFontSizeMultiplier={1.3}
               >
                 {following ? "Seguindo" : "Seguir"}
@@ -193,6 +195,11 @@ export default function CommentCard({
             {review.likeCount > 0 ? review.likeCount : isMine ? "" : "Útil"}
           </Text>
         </TouchableOpacity>
+        {onShare && (
+          <TouchableOpacity onPress={onShare} hitSlop={12} accessibilityLabel="Compartilhar sua avaliação">
+            <Ionicons name="share-social-outline" size={18} color={colors.accent} />
+          </TouchableOpacity>
+        )}
         {hasMenu && (
           <TouchableOpacity onPress={onMenu} hitSlop={12} style={styles.menu} accessibilityLabel="Mais opções do comentário">
             <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />

@@ -19,6 +19,7 @@ export default function FriendsSummaryCard({ summary }: Props) {
           <Avatar
             key={f.id}
             avatarUrl={f.avatar_url}
+            crop={f.avatar_crop}
             name={f.display_name || f.username}
             size={34}
             borderColor={colors.card}

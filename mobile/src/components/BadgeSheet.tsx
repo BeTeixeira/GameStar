@@ -36,13 +36,13 @@ export default function BadgeSheet({ badge, owned, inProfile, slotsFull, onClose
             <BadgeImage id={badge.id} size={92} locked={!owned} />
             <View style={styles.headText}>
               <Text style={[styles.name, { color: colors.textPrimary }]}>{badge.name}</Text>
-              <View style={[styles.status, { backgroundColor: owned ? "#4CC38A" + "33" : colors.cardBorder }]}>
+              <View style={[styles.status, { backgroundColor: owned ? colors.success + "33" : colors.cardBorder }]}>
                 <Ionicons
                   name={owned ? "checkmark-circle" : "lock-closed"}
                   size={12}
-                  color={owned ? "#4CC38A" : colors.textSecondary}
+                  color={owned ? colors.success : colors.textSecondary}
                 />
-                <Text style={{ fontSize: 11, fontWeight: "700", color: owned ? "#4CC38A" : colors.textSecondary }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: owned ? colors.success : colors.textSecondary }}>
                   {owned ? "Desbloqueada" : "Bloqueada"}
                 </Text>
               </View>
@@ -82,7 +82,7 @@ export default function BadgeSheet({ badge, owned, inProfile, slotsFull, onClose
                 disabled={slotsFull}
                 style={[styles.btn, { backgroundColor: colors.accent, opacity: slotsFull ? 0.4 : 1 }]}
               >
-                <Text style={[styles.btnText, { color: "#FFFFFF" }]}>Colocar no perfil</Text>
+                <Text style={[styles.btnText, { color: colors.onAccent }]}>Colocar no perfil</Text>
               </TouchableOpacity>
               {slotsFull && (
                 <Text style={{ fontSize: 11, color: colors.textSecondary, textAlign: "center", marginTop: 6 }}>

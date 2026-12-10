@@ -3,7 +3,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
+from sqlalchemy import JSON, Boolean, DateTime, Enum, Integer, String, Uuid, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database import Base
@@ -70,6 +70,14 @@ class User(Base):
     # Caminho relativo servido pela API (ex: "/uploads/avatars/<uuid>.gif"); GIFs ficam animados
     avatar_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     banner_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Enquadramento escolhido no app ({"x", "y", "zoom"}); a imagem guardada fica intacta,
+    # assim o GIF continua animado e dá para reajustar sem enviar de novo
+    avatar_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
+    banner_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
+    # Personalização equipada (ids de app/domain/cosmetic_catalog.py); None = padrão do app
+    theme_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    border_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    name_style_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     # Preferências (só o próprio usuário vê)
     notify_friend_requests: Mapped[bool] = mapped_column(
@@ -89,6 +97,13 @@ class User(Base):
     hide_game_comments: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Só vale com private_profile: esconde as listas de jogos (Jogando, Zerados...) de quem
+    # não é amigo
+    hide_library: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    # Até 3 jogos em destaque no perfil, na ordem escolhida (ids em texto); None = nenhum
+    featured_game_ids: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     is_muted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
@@ -129,6 +144,10 @@ class User(Base):
     @property
     def hides_game_comments(self) -> bool:
         return self.hides_profile_content and self.hide_game_comments
+
+    @property
+    def hides_library(self) -> bool:
+        return self.hides_profile_content and self.hide_library
 
     reviews: Mapped[list["Review"]] = relationship(  # noqa: F821
         "Review", back_populates="user", cascade="all, delete-orphan"

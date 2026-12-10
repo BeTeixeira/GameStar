@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.domain.models.user import ExpertArea
+from app.domain.schemas.user import ImageCrop
 
 
 class ReviewCreate(BaseModel):
@@ -47,6 +48,7 @@ class ReviewResponse(BaseModel):
     game_cover_url: str | None = None
     username: str | None = None
     avatar_url: str | None = None
+    avatar_crop: ImageCrop | None = None
     # Autor: conta especialista ganha selo e entra na "Nota especialista" do jogo
     display_name: str | None = None
     is_expert: bool = False

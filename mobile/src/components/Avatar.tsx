@@ -1,20 +1,23 @@
 import React from "react";
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from "react-native";
-import { Image } from "expo-image";
 import { useAppTheme } from "../theme/ThemeContext";
 import { mediaUrl } from "../services/api";
+import { ImageCrop } from "../types";
+import CroppedImage from "./CroppedImage";
 
 type Props = {
   avatarUrl: string | null; // caminho vindo da API (ex: "/uploads/avatars/x.gif")
   name: string; // usado nas iniciais quando não há foto
   size: number;
   borderColor?: string;
+  crop?: ImageCrop | null; // enquadramento escolhido pelo dono da foto
   style?: StyleProp<ViewStyle>;
 };
 
 // Foto de perfil redonda. Usa expo-image (e não o <Image> do React Native)
 // porque ele anima GIFs e WebPs também no Android. Sem foto: iniciais.
-export default function Avatar({ avatarUrl, name, size, borderColor, style }: Props) {
+// crop = enquadramento salvo em "Ajustar foto" (veja CroppedImage).
+export default function Avatar({ avatarUrl, name, size, borderColor, crop = null, style }: Props) {
   const { colors } = useAppTheme();
   const uri = mediaUrl(avatarUrl);
   const circle = {
@@ -28,9 +31,9 @@ export default function Avatar({ avatarUrl, name, size, borderColor, style }: Pr
   return (
     <View style={[styles.base, circle, { backgroundColor: colors.accent }, style]}>
       {uri ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay transition={150} />
+        <CroppedImage uri={uri} crop={crop} />
       ) : (
-        <Text style={[styles.initials, { fontSize: size * 0.36 }]}>{name.slice(0, 2).toUpperCase()}</Text>
+        <Text style={[styles.initials, { color: colors.onAccent }, { fontSize: size * 0.36 }]}>{name.slice(0, 2).toUpperCase()}</Text>
       )}
     </View>
   );

@@ -109,7 +109,7 @@ export default function PedirEspecialista() {
               disabled={sending}
               style={[styles.button, { backgroundColor: colors.accent, opacity: sending ? 0.6 : 1 }]}
             >
-              <Text style={styles.buttonText}>{sending ? "Enviando…" : "Enviar pedido"}</Text>
+              <Text style={[styles.buttonText, { color: colors.onAccent }]}>{sending ? "Enviando…" : "Enviar pedido"}</Text>
             </TouchableOpacity>
           </>
         )}

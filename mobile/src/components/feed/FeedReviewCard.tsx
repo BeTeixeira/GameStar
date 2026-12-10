@@ -58,16 +58,16 @@ export default function FeedReviewCard({
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={styles.authorRow}>
           <TouchableOpacity onPress={onOpenProfile} style={styles.author} hitSlop={6} accessibilityLabel={`Perfil de ${r.author}`}>
-            <Avatar avatarUrl={review.avatar_url ?? null} name={r.author} size={38} />
+            <Avatar avatarUrl={review.avatar_url ?? null} crop={review.avatar_crop} name={r.author} size={38} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.authorName, { color: colors.textPrimary }]} numberOfLines={1}>
                 {r.author}
               </Text>
               {r.isExpert && (
                 <View style={[styles.tag, { backgroundColor: colors.accent }]}>
-                  <Ionicons name="ribbon-outline" size={10} color="#FFFFFF" />
+                  <Ionicons name="ribbon-outline" size={10} color={colors.onAccent} />
                   {/* TEXTO EDITÁVEL */}
-                  <Text style={styles.tagText} maxFontSizeMultiplier={1.3}>
+                  <Text style={[styles.tagText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.3}>
                     Especialista{r.expertiseArea ? ` · ${EXPERT_AREA_LABELS[r.expertiseArea]}` : ""}
                   </Text>
                 </View>

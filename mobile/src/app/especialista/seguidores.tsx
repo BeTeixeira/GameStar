@@ -80,7 +80,7 @@ export default function SeguidoresEspecialista() {
                 const name = item.display_name || item.username;
                 return (
                   <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-                    <Avatar avatarUrl={item.avatar_url} name={name} size={36} />
+                    <Avatar avatarUrl={item.avatar_url} crop={item.avatar_crop} name={name} size={36} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>
                         {name}
@@ -116,7 +116,7 @@ export default function SeguidoresEspecialista() {
                     onPress={() => router.push(`/perfil-publico/${item.id}`)}
                     style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
                   >
-                    <Avatar avatarUrl={item.avatar_url} name={name} size={36} />
+                    <Avatar avatarUrl={item.avatar_url} crop={item.avatar_crop} name={name} size={36} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>
                         {name}

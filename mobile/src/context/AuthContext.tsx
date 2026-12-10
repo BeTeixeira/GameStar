@@ -10,7 +10,7 @@ import {
 } from "../services/api";
 import { shouldClearSession } from "../services/apiErrors";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "../services/session";
-import { ApiMe, ApiUser, AuthUser, ExpertArea, mapApiMe } from "../types";
+import { ApiMe, ApiUser, AuthUser, ExpertArea, ImageCrop, mapApiMe } from "../types";
 
 // Campos editáveis do perfil (nomes como a API espera, em PATCH /users/me)
 export type ProfileUpdate = Partial<{
@@ -23,6 +23,10 @@ export type ProfileUpdate = Partial<{
   notify_recommendations: boolean;
   private_profile: boolean;
   hide_game_comments: boolean;
+  hide_library: boolean;
+  // Enquadramento da foto e do fundo (tela "Ajustar foto"); null volta ao padrão
+  avatar_crop: ImageCrop | null;
+  banner_crop: ImageCrop | null;
   // Só para trocar o próprio e-mail: a API pede a senha atual
   current_password: string;
   // Só conta especialista (a API recusa para conta normal)

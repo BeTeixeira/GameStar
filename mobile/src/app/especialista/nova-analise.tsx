@@ -10,6 +10,7 @@ import { useAppTheme } from "../../theme/ThemeContext";
 import { useGames } from "../../context/GamesContext";
 import { useLibrary } from "../../context/LibraryContext";
 import { useAuth } from "../../context/AuthContext";
+import { useShareReview } from "../../context/ShareReviewContext";
 import { api } from "../../services/api";
 import { starsToApiRating } from "../../types";
 import { confirmAction } from "../../utils/confirm";
@@ -27,6 +28,7 @@ export default function NovaAnalise() {
   const { myReviewFor, refreshMyReviews } = useLibrary();
   const { user, refreshMe } = useAuth();
   const game = games.find((g) => g.id === jogoId);
+  const { offerShare } = useShareReview();
   const existing = jogoId ? myReviewFor(jogoId) : undefined;
   const isEdit = existing !== undefined;
 
@@ -73,6 +75,8 @@ export default function NovaAnalise() {
       else await api.post("/api/v1/reviews", { game_id: game.id, ...payload });
       await refreshMyReviews();
       router.replace("/especialista/analises");
+      // ao terminar: "Avaliação publicada!" com o botão de compartilhar o cartão
+      offerShare({ gameTitle: game.title, cover: game.image?.uri ?? null, rating, body: body.trim() });
     } catch (e: any) {
       setError(actionErrorMessage(e, "Não foi possível salvar a análise.", refreshMe));
     } finally {
@@ -154,9 +158,9 @@ export default function NovaAnalise() {
 
         <TouchableOpacity onPress={submit} disabled={submitting} style={[styles.button, { backgroundColor: colors.accent }]}>
           {submitting ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={colors.onAccent} size="small" />
           ) : (
-            <Text style={styles.buttonText}>{isEdit ? "Salvar" : "Publicar análise"}</Text>
+            <Text style={[styles.buttonText, { color: colors.onAccent }]}>{isEdit ? "Salvar" : "Publicar análise"}</Text>
           )}
         </TouchableOpacity>
         {isEdit && (

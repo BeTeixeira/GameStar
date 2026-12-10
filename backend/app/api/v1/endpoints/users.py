@@ -3,7 +3,13 @@ from typing import Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile, status
 
-from app.api.dependencies import AdminUser, CurrentUserFull, FollowServiceDep, UserServiceDep
+from app.api.dependencies import (
+    AdminUser,
+    CurrentUserFull,
+    FollowServiceDep,
+    ShowcaseServiceDep,
+    UserServiceDep,
+)
 from app.core.rate_limit import client_ip, enforce, register_limiter
 from app.core.security import create_access_token
 from app.domain.models.user import UserRole
@@ -11,6 +17,7 @@ from app.domain.schemas.follow import FollowStatus
 from app.domain.schemas.user import (
     AccountDelete,
     AccountTypeUpdate,
+    FeaturedGamesUpdate,
     PasswordChange,
     PasswordChangeResponse,
     PublicProfile,
@@ -108,6 +115,15 @@ async def list_my_followers(
 async def _read_upload(file: UploadFile) -> bytes:
     # lê 1 byte além do maior limite, para detectar arquivo grande sem ler tudo
     return await file.read(max(MAX_BYTES.values()) + 1)
+
+
+@router.put("/me/featured", response_model=UserMeResponse)
+async def set_my_featured_games(
+    data: FeaturedGamesUpdate, service: ShowcaseServiceDep, current_user: CurrentUserFull
+) -> UserMeResponse:
+    """Até 3 jogos em destaque no perfil, na ordem da lista (vazia tira todos)."""
+    user = await service.set_featured(current_user, data.game_ids)
+    return UserMeResponse.model_validate(user)
 
 
 @router.put("/me/avatar", response_model=UserMeResponse)

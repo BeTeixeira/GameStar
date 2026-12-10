@@ -138,6 +138,7 @@ export default function Amigos() {
     <FriendCard
       username={item.user.username}
       avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
       onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
       // TEXTO EDITÁVEL
       info={`Amigos desde ${formatDate(item.since)}`}
@@ -156,6 +157,7 @@ export default function Amigos() {
       <FriendCard
         username={item.user.username}
         avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Quer ser seu amigo" // TEXTO EDITÁVEL
         actions={
@@ -163,7 +165,7 @@ export default function Amigos() {
             {iconButton("checkmark-circle", colors.accent, () =>
               run(() => api.post(`/api/v1/friends/requests/${item.id}/accept`, {}))
             )}
-            {iconButton("close-circle-outline", "#E05252", () =>
+            {iconButton("close-circle-outline", colors.danger, () =>
               run(() => api.delete(`/api/v1/friends/requests/${item.id}`))
             )}
           </>
@@ -173,6 +175,7 @@ export default function Amigos() {
       <FriendCard
         username={item.user.username}
         avatarUrl={item.user.avatar_url}
+        avatarCrop={item.user.avatar_crop}
         onPressName={() => router.push(`/perfil-publico/${item.user.id}`)}
         info="Pedido enviado — aguardando" // TEXTO EDITÁVEL
         actions={iconButton("close-circle-outline", colors.textSecondary, () =>
@@ -220,14 +223,14 @@ export default function Amigos() {
             style={[styles.addButton, { backgroundColor: colors.accent, opacity: sending || !username.trim() ? 0.6 : 1 }]}
           >
             {sending ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={colors.onAccent} size="small" />
             ) : (
-              <Ionicons name="person-add" size={16} color="#FFFFFF" />
+              <Ionicons name="person-add" size={16} color={colors.onAccent} />
             )}
           </TouchableOpacity>
         </View>
         {feedback && (
-          <Text style={[styles.feedback, { color: feedback.ok ? colors.accent : "#E05252" }]}>{feedback.text}</Text>
+          <Text style={[styles.feedback, { color: feedback.ok ? colors.accent : colors.danger }]}>{feedback.text}</Text>
         )}
 
         <View style={styles.tabs}>
@@ -236,7 +239,7 @@ export default function Amigos() {
           {tabButton("pendentes", incomingCount ? `Solicitações pendentes (${incomingCount})` : "Solicitações pendentes")}
         </View>
 
-        {error && <Text style={styles.error}>{error}</Text>}
+        {error && <Text style={[styles.error, { color: colors.danger }]}>{error}</Text>}
 
         <FlatList<ApiFriend | ApiFriendRequest>
           data={tab === "amigos" ? friends : requests}
@@ -267,5 +270,5 @@ const styles = StyleSheet.create({
   feedback: { fontSize: 12, marginBottom: 6 },
   tabs: { flexDirection: "row", gap: 8, marginTop: 6, marginBottom: 12 },
   tab: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
-  error: { color: "#E05252", fontSize: 12, marginBottom: 8 },
+  error: { fontSize: 12, marginBottom: 8 },
 });

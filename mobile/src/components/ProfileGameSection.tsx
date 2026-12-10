@@ -13,10 +13,11 @@ type Props = {
   showExpertDetails: boolean; // título, prós e contras (análise de especialista)
   onOpenGame: () => void;
   onDelete?: () => void; // lixeira de moderação
+  onShare?: () => void; // só nas avaliações da própria pessoa: abre o cartão de compartilhar
 };
 
 // SEÇÃO DE UM JOGO NO PERFIL — capa, título (abre o jogo) e o comentário da pessoa.
-export default function ProfileGameSection({ review, showExpertDetails, onOpenGame, onDelete }: Props) {
+export default function ProfileGameSection({ review, showExpertDetails, onOpenGame, onDelete, onShare }: Props) {
   const { colors } = useAppTheme();
   const cover = mediaUrl(review.gameCover);
 
@@ -33,6 +34,11 @@ export default function ProfileGameSection({ review, showExpertDetails, onOpenGa
             {review.gameTitle ?? "Jogo"}
           </Text>
         </TouchableOpacity>
+        {onShare && (
+          <TouchableOpacity onPress={onShare} hitSlop={12} accessibilityLabel="Compartilhar sua avaliação">
+            <Ionicons name="share-social-outline" size={18} color={colors.accent} />
+          </TouchableOpacity>
+        )}
         {onDelete && (
           <TouchableOpacity onPress={onDelete} hitSlop={8}>
             <Ionicons name="trash-outline" size={18} color={colors.danger} />
@@ -44,6 +50,13 @@ export default function ProfileGameSection({ review, showExpertDetails, onOpenGa
       <View style={styles.rating}>
         <StarRating rating={review.rating} size={12} />
         <Text style={{ color: colors.textSecondary, fontSize: 10 }}>{formatDate(review.date)}</Text>
+        {/* curtidas ("útil") da avaliação */}
+        {review.likeCount > 0 && (
+          <View style={styles.likes} accessibilityLabel={`${review.likeCount} curtidas`}>
+            <Ionicons name="thumbs-up-outline" size={11} color={colors.textSecondary} />
+            <Text style={{ color: colors.textSecondary, fontSize: 10 }}>{review.likeCount}</Text>
+          </View>
+        )}
       </View>
       {showExpertDetails && !!review.title && (
         <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700" }}>{review.title}</Text>
@@ -61,4 +74,5 @@ const styles = StyleSheet.create({
   game: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   cover: { width: 40, height: 54, borderRadius: 6, overflow: "hidden" },
   rating: { flexDirection: "row", alignItems: "center", gap: 8 },
+  likes: { flexDirection: "row", alignItems: "center", gap: 3, marginLeft: "auto" },
 });

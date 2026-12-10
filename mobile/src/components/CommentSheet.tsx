@@ -15,6 +15,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
+import { useGames } from "../context/GamesContext";
+import { useShareReview } from "../context/ShareReviewContext";
 import { api } from "../services/api";
 import { clearCommentDraft, loadCommentDraft, saveCommentDraft } from "../services/commentDrafts";
 import { ApiReview, MAX_COMMENT_LENGTH, MIN_COMMENT_LENGTH, starsToApiRating } from "../types";
@@ -44,6 +46,8 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
   const { colors } = useAppTheme();
   const { user, refreshMe } = useAuth();
   const { myReviewFor, refreshMyReviews } = useLibrary();
+  const { getGame } = useGames();
+  const { offerShare } = useShareReview();
   const [loading, setLoading] = useState(false);
   const [existing, setExisting] = useState<Existing | null>(null);
   const [stars, setStars] = useState(initialStars);
@@ -117,6 +121,8 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
       refreshMyReviews().catch(() => {});
       onSaved?.(review);
       onClose();
+      // ao terminar: "Avaliação publicada!" com o botão de compartilhar o cartão
+      offerShare({ gameTitle, cover: getGame(gameId)?.image?.uri ?? null, rating: stars, body: trimmed });
     } catch (e: any) {
       if (e?.status === 403) {
         refreshMe().catch(() => {});
@@ -206,9 +212,9 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
                   style={[styles.primary, { backgroundColor: colors.accent, opacity: canPublish ? 1 : 0.45 }]}
                 >
                   {saving ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={colors.onAccent} />
                   ) : (
-                    <Text style={styles.primaryText}>{existing ? "Salvar" : "Publicar"}</Text>
+                    <Text style={[styles.primaryText, { color: colors.onAccent }]}>{existing ? "Salvar" : "Publicar"}</Text>
                   )}
                 </TouchableOpacity>
               </View>

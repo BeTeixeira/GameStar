@@ -19,6 +19,7 @@ from app.domain.schemas.review import (
     ReviewResponse,
     ReviewUpdate,
 )
+from app.domain.schemas.user import ImageCrop
 from app.infrastructure.exceptions import BadRequestError, ForbiddenError, NotFoundError
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -33,6 +34,9 @@ def to_review_response(review: Review, likes: ReviewLikes | None = None) -> Revi
         resp.username = review.user.username
         resp.display_name = review.user.display_name
         resp.avatar_url = review.user.avatar_url
+        resp.avatar_crop = (
+            ImageCrop.model_validate(review.user.avatar_crop) if review.user.avatar_crop else None
+        )
         resp.is_expert = review.user.is_expert
         resp.expertise_area = review.user.expertise_area
     if review.game is not None:

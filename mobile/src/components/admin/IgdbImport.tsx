@@ -107,9 +107,9 @@ export default function IgdbImport({ onDraft }: Props) {
           accessibilityLabel="Buscar no IGDB"
         >
           {busy === "search" ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Ionicons name="search" size={20} color="#FFFFFF" />
+            <Ionicons name="search" size={20} color={colors.onAccent} />
           )}
         </TouchableOpacity>
       </View>

@@ -75,6 +75,7 @@ export default function TopBar() {
             {user?.avatarUrl ? (
               <Avatar
                 avatarUrl={user.avatarUrl}
+                crop={user.avatarCrop}
                 name={user.username}
                 size={22}
                 borderColor={pathname === "/perfil" ? colors.accent : undefined}

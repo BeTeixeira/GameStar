@@ -123,14 +123,14 @@ export default function AdminPedido() {
                 onPress={() => decide("approve")}
                 style={[styles.action, { backgroundColor: colors.success, borderColor: colors.success, opacity: busy ? 0.6 : 1 }]}
               >
-                <Text style={styles.actionText}>Aprovar</Text>
+                <Text style={[styles.actionText, { color: colors.onAccent }]}>Aprovar</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 disabled={busy}
                 onPress={() => decide("reject")}
                 style={[styles.action, { borderColor: colors.danger, opacity: busy ? 0.6 : 1 }]}
               >
-                <Text style={[styles.actionText, { color: colors.danger }]}>Recusar</Text>
+                <Text style={[styles.actionText, { color: colors.onAccent }, { color: colors.danger }]}>Recusar</Text>
               </TouchableOpacity>
             </View>
           </>

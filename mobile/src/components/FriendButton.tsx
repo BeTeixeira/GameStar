@@ -86,7 +86,7 @@ export default function FriendButton({ userId, username }: Props) {
     <View style={{ gap: 6 }}>
       {/* TEXTOS EDITÁVEIS */}
       {state.kind === "none" && (
-        <Button label="Adicionar amigo" icon="person-add-outline" style={filled} color="#FFFFFF" busy={busy} onPress={send} />
+        <Button label="Adicionar amigo" icon="person-add-outline" style={filled} color={colors.onAccent} busy={busy} onPress={send} />
       )}
       {state.kind === "outgoing" && (
         <Button
@@ -103,7 +103,7 @@ export default function FriendButton({ userId, username }: Props) {
       {state.kind === "incoming" && (
         <View style={styles.pair}>
           <View style={{ flex: 1 }}>
-            <Button label="Aceitar pedido" icon="checkmark" style={filled} color="#FFFFFF" busy={busy} onPress={() => accept(state.requestId)} />
+            <Button label="Aceitar pedido" icon="checkmark" style={filled} color={colors.onAccent} busy={busy} onPress={() => accept(state.requestId)} />
           </View>
           <View style={{ flex: 1 }}>
             <Button label="Recusar" icon="close" style={outline} color={colors.accent} busy={busy} onPress={() => drop(state.requestId)} />

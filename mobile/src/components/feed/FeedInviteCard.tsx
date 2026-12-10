@@ -72,7 +72,7 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
 
         {saved && (
           <TouchableOpacity onPress={() => setCommenting(true)} style={[styles.button, { backgroundColor: colors.accent }]}>
-            <Text style={styles.buttonText}>Escrever comentário</Text>
+            <Text style={[styles.buttonText, { color: colors.onAccent }]}>Escrever comentário</Text>
           </TouchableOpacity>
         )}
         {!!error && <Text style={{ color: colors.danger, fontSize: 12, textAlign: "center" }}>{error}</Text>}

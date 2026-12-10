@@ -133,7 +133,7 @@ export default function BadgesScreen() {
         <SectionCard title={`Exibidas no seu perfil (${draft.filter(Boolean).length}/${MAX_SLOTS})`} icon="ribbon-outline">
           <BadgeSlots slots={draft} onRemove={removeFromProfile} />
           {message && (
-            <Text style={{ fontSize: 12, marginTop: 8, color: message.ok ? "#4CC38A" : colors.danger }}>{message.text}</Text>
+            <Text style={{ fontSize: 12, marginTop: 8, color: message.ok ? colors.success : colors.danger }}>{message.text}</Text>
           )}
         </SectionCard>
 
@@ -193,7 +193,7 @@ export default function BadgesScreen() {
                 accessibilityRole="button"
                 style={[styles.barButton, { backgroundColor: colors.accent, opacity: saving ? 0.6 : 1 }]}
               >
-                <Text maxFontSizeMultiplier={1.3} style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14 }}>
+                <Text maxFontSizeMultiplier={1.3} style={{ color: colors.onAccent, fontWeight: "700", fontSize: 14 }}>
                   {saving ? "Salvando..." : "Salvar"}
                 </Text>
               </TouchableOpacity>

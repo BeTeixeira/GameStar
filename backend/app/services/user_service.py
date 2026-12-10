@@ -215,10 +215,12 @@ class UserService:
         await self.delete_user(user.id)
 
     async def set_image(self, user: User, kind: ImageKind, data: bytes) -> User:
-        """Troca a foto (avatars) ou o fundo (banners); apaga o arquivo anterior."""
+        """Troca a foto (avatars) ou o fundo (banners); apaga o arquivo anterior.
+        O enquadramento da imagem antiga não serve para a nova: volta ao padrão."""
         url = await self._storage.save(kind, data)
         field = "avatar_url" if kind == "avatars" else "banner_url"
         old = getattr(user, field)
+        await self._repo.set_field(user, _crop_field(kind), None)
         updated = await self._repo.set_field(user, field, url)
         await self._delete_images_after_commit(old)
         return updated
@@ -226,6 +228,11 @@ class UserService:
     async def remove_image(self, user: User, kind: ImageKind) -> User:
         field = "avatar_url" if kind == "avatars" else "banner_url"
         old = getattr(user, field)
+        await self._repo.set_field(user, _crop_field(kind), None)
         updated = await self._repo.set_field(user, field, None)
         await self._delete_images_after_commit(old)
         return updated
+
+
+def _crop_field(kind: ImageKind) -> str:
+    return "avatar_crop" if kind == "avatars" else "banner_crop"

@@ -77,15 +77,15 @@ export default function AdminGeral() {
             onPress={() => router.push("/admin/jogo")}
             style={[styles.shortcut, { backgroundColor: colors.accent, borderColor: colors.accent }]}
           >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
-            <Text style={styles.shortcutText}>Novo jogo</Text>
+            <Ionicons name="add" size={16} color={colors.onAccent} />
+            <Text style={[styles.shortcutText, { color: colors.onAccent }]}>Novo jogo</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.replace("/admin/contas")}
             style={[styles.shortcut, { borderColor: colors.accent }]}
           >
             <Ionicons name="search" size={15} color={colors.accent} />
-            <Text style={[styles.shortcutText, { color: colors.textPrimary }]}>Buscar conta</Text>
+            <Text style={[styles.shortcutText, { color: colors.onAccent }, { color: colors.textPrimary }]}>Buscar conta</Text>
           </TouchableOpacity>
         </View>
 

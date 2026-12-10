@@ -46,9 +46,9 @@ export default function GamesAdmin() {
             onPress={() => router.push("/admin/jogo")}
             style={[styles.newButton, { backgroundColor: colors.accent }]}
           >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Ionicons name="add" size={16} color={colors.onAccent} />
             {/* TEXTO EDITÁVEL */}
-            <Text style={styles.newButtonText}>Novo jogo</Text>
+            <Text style={[styles.newButtonText, { color: colors.onAccent }]}>Novo jogo</Text>
           </TouchableOpacity>
           {error && <Text style={[styles.error, { color: colors.danger }]}>{error}</Text>}
           {/* TEXTO EDITÁVEL — placeholder da busca do admin */}

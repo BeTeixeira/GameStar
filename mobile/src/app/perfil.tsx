@@ -9,18 +9,26 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ProfileImage, useAuth } from "../context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
 import { ApiError, LocalFile, api, mediaUrl } from "../services/api";
-import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea } from "../types";
+import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, ImageCrop } from "../types";
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
-import Avatar from "../components/Avatar";
+import AvatarWithBorder from "../components/AvatarWithBorder";
+import StyledName from "../components/StyledName";
+import FeaturedGames from "../components/FeaturedGames";
+import FeaturedPicker from "../components/FeaturedPicker";
+import { listBadge } from "../data/profileLists";
+import { THEMES } from "../data/temas";
+import { BORDERS, NAME_STYLES } from "../data/personalizacao";
+import CroppedImage from "../components/CroppedImage";
+import ImageAdjustModal from "../components/ImageAdjustModal";
+import { BANNER_RATIO } from "../utils/crop";
 import SectionCard from "../components/SectionCard";
 import ProfileField from "../components/ProfileField";
 import SelectField from "../components/SelectField";
@@ -54,20 +62,28 @@ function friendlyError(e: any): string {
   return msg || "Algo deu errado. Tente de novo.";
 }
 
-// Abre a galeria e devolve o arquivo escolhido. Sem recorte (allowsEditing):
-// recortar transformaria o GIF em imagem parada.
+// Abre a galeria e devolve o arquivo escolhido. Sem o recorte do Android (allowsEditing),
+// que transformaria o GIF em imagem parada: o ajuste é feito na tela "Ajustar foto".
+// legacy: no Android abre o seletor de arquivos do sistema (Galeria, Arquivos, Downloads...)
+// em vez do seletor de fotos novo, que mostra só o Google Fotos e esconde GIFs baixados.
 async function pickImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: false,
     quality: 1,
+    legacy: true,
   });
   return result.canceled ? null : result.assets[0];
 }
 
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
+
+// O seletor de arquivos devolve endereços "content://" sem extensão: o tipo vem do mimeType
 function toLocalFile(asset: ImagePicker.ImagePickerAsset): LocalFile {
-  const ext = asset.uri.split(".").pop()?.toLowerCase() ?? "jpg";
-  const type = asset.mimeType ?? (ext === "jpg" ? "image/jpeg" : `image/${ext}`);
+  const fromName = (asset.fileName ?? asset.uri).split(".").pop()?.toLowerCase() ?? "";
+  const fromMime = asset.mimeType?.split("/")[1]?.toLowerCase() ?? "";
+  const ext = [fromName, fromMime].find((e) => IMAGE_EXTENSIONS.includes(e)) ?? "jpg";
+  const type = asset.mimeType ?? (ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`);
   return { uri: asset.uri, name: asset.fileName ?? `imagem.${ext}`, type };
 }
 
@@ -77,6 +93,27 @@ export default function Perfil() {
   const { user, isAdmin, isExpert, refreshMe, logout, updateProfile, changePassword, deleteAccount, setImage, removeImage } =
     useAuth();
   const { myReviews, statuses } = useLibrary();
+  // Jogos em destaque (até 3): edição numa tela própria, salva com PUT /users/me/featured
+  const [featuredOpen, setFeaturedOpen] = useState(false);
+  const [featuredSaving, setFeaturedSaving] = useState(false);
+  const [featuredError, setFeaturedError] = useState<string | null>(null);
+  const saveFeatured = async (gameIds: string[]) => {
+    setFeaturedSaving(true);
+    setFeaturedError(null);
+    try {
+      await api.put("/api/v1/users/me/featured", { game_ids: gameIds });
+      await refreshMe();
+      setFeaturedOpen(false);
+    } catch (e) {
+      setFeaturedError(friendlyError(e));
+    } finally {
+      setFeaturedSaving(false);
+    }
+  };
+  const featuredBadge = (gameId: string) => {
+    const rating = myReviews.find((review) => review.gameId === gameId)?.rating;
+    return rating ? `★ ${rating}` : listBadge(statuses[gameId]);
+  };
   const { slots: badgeSlots } = useBadges();
   const equippedCount = badgeSlots.filter(Boolean).length;
   // ---------- estatísticas ----------
@@ -95,6 +132,13 @@ export default function Perfil() {
   const [uploading, setUploading] = useState<ProfileImage | null>(null);
   const [imageMessage, setImageMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [removeImageOpen, setRemoveImageOpen] = useState<ProfileImage | null>(null);
+  // Tela "Ajustar foto": file = imagem nova ainda não enviada; sem file = reajustar a atual
+  const [adjust, setAdjust] = useState<{
+    kind: ProfileImage;
+    uri: string;
+    file: LocalFile | null;
+    crop: ImageCrop | null;
+  } | null>(null);
 
   // ---------- dados pessoais, notificações e privacidade ----------
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -106,6 +150,7 @@ export default function Perfil() {
   const [notifyRecommendations, setNotifyRecommendations] = useState(user?.notifyRecommendations ?? false);
   const [privateProfile, setPrivateProfile] = useState(user?.privateProfile ?? false);
   const [hideGameComments, setHideGameComments] = useState(user?.hideGameComments ?? false);
+  const [hideLibrary, setHideLibrary] = useState(user?.hideLibrary ?? false);
   // Conta especialista: empresa e área de atuação
   const [company, setCompany] = useState(user?.company ?? "");
   const [expertiseArea, setExpertiseArea] = useState<ExpertArea | null>(user?.expertiseArea ?? null);
@@ -118,26 +163,29 @@ export default function Perfil() {
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacyMessage, setPrivacyMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const savePrivacy = async (nextPrivate: boolean, nextHide: boolean) => {
-    const previous = { privateProfile, hideGameComments };
-    // a opção dos jogos só vale com o perfil privado: desligar o privado desliga ela também
-    const hide = nextPrivate && nextHide;
-    setPrivateProfile(nextPrivate);
+  const savePrivacy = async (next: { private: boolean; comments: boolean; library: boolean }) => {
+    const previous = { privateProfile, hideGameComments, hideLibrary };
+    // as opções de esconder só valem com o perfil privado: desligar o privado desliga elas também
+    const hide = next.private && next.comments;
+    const hideLists = next.private && next.library;
+    setPrivateProfile(next.private);
     setHideGameComments(hide);
+    setHideLibrary(hideLists);
     setPrivacyMessage(null);
     setSavingPrivacy(true);
     try {
-      await updateProfile({ private_profile: nextPrivate, hide_game_comments: hide });
+      await updateProfile({ private_profile: next.private, hide_game_comments: hide, hide_library: hideLists });
       // TEXTO EDITÁVEL
-      const text = !nextPrivate
+      const text = !next.private
         ? "Seu perfil está público."
-        : hide
-          ? "Perfil privado ativado. Seus comentários nos jogos também estão escondidos."
+        : hide || hideLists
+          ? "Perfil privado ativado, com as opções de esconder escolhidas."
           : "Perfil privado ativado.";
       setPrivacyMessage({ ok: true, text });
     } catch (e) {
       setPrivateProfile(previous.privateProfile);
       setHideGameComments(previous.hideGameComments);
+      setHideLibrary(previous.hideLibrary);
       setPrivacyMessage({ ok: false, text: friendlyError(e) });
     } finally {
       setSavingPrivacy(false);
@@ -174,11 +222,31 @@ export default function Perfil() {
       setImageMessage({ ok: false, text: `Imagem muito grande (máx. ${MAX_MB[kind]} MB).` });
       return;
     }
+    // antes de enviar, a pessoa ajusta o enquadramento
+    setAdjust({ kind, uri: asset.uri, file: toLocalFile(asset), crop: null });
+  }
+
+  // Segurar a foto ou o fundo: reajustar a imagem que já está no perfil
+  function adjustCurrent(kind: ProfileImage) {
+    const url = mediaUrl(kind === "avatar" ? user?.avatarUrl ?? null : user?.bannerUrl ?? null);
+    if (!url) return;
+    setImageMessage(null);
+    setAdjust({ kind, uri: url, file: null, crop: kind === "avatar" ? user?.avatarCrop ?? null : user?.bannerCrop ?? null });
+  }
+
+  async function saveAdjust(crop: ImageCrop) {
+    if (!adjust) return;
+    const { kind, file } = adjust;
     setUploading(kind);
     try {
-      await setImage(kind, toLocalFile(asset));
+      // imagem nova: envia primeiro (a API zera o enquadramento) e depois guarda o novo
+      if (file) await setImage(kind, file);
+      await updateProfile(kind === "avatar" ? { avatar_crop: crop } : { banner_crop: crop });
+      setAdjust(null);
+      // TEXTO EDITÁVEL
       setImageMessage({ ok: true, text: kind === "avatar" ? "Foto atualizada." : "Fundo atualizado." });
     } catch (e) {
+      setAdjust(null);
       setImageMessage({ ok: false, text: friendlyError(e) });
     } finally {
       setUploading(null);
@@ -227,6 +295,7 @@ export default function Perfil() {
         notify_recommendations: notifyRecommendations,
         private_profile: privateProfile,
         hide_game_comments: privateProfile && hideGameComments,
+        hide_library: privateProfile && hideLibrary,
         // Só conta especialista (a API recusa esses campos para conta normal)
         ...(isExpert ? { company: company.trim() } : {}),
         ...(isExpert && expertiseArea ? { expertise_area: expertiseArea } : {}),
@@ -304,13 +373,13 @@ export default function Perfil() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => changeImage("banner")}
-            // segurar remove o fundo atual
-            onLongPress={user.bannerUrl ? () => setRemoveImageOpen("banner") : undefined}
+            // segurar ajusta (ou remove) o fundo atual
+            onLongPress={user.bannerUrl ? () => adjustCurrent("banner") : undefined}
             disabled={!!uploading}
           >
             <View style={[styles.banner, { backgroundColor: colors.pillActive }]}>
               {bannerUri ? (
-                <Image source={{ uri: bannerUri }} style={StyleSheet.absoluteFill} contentFit="cover" autoplay />
+                <CroppedImage uri={bannerUri} crop={user.bannerCrop} />
               ) : (
                 <View style={styles.bannerEmpty}>
                   <Ionicons name="image-outline" size={22} color="#FFFFFF" />
@@ -325,25 +394,31 @@ export default function Perfil() {
           <View style={styles.identity}>
             <TouchableOpacity
               onPress={() => changeImage("avatar")}
-              // segurar remove a foto atual
-              onLongPress={user.avatarUrl ? () => setRemoveImageOpen("avatar") : undefined}
+              // segurar ajusta (ou remove) a foto atual
+              onLongPress={user.avatarUrl ? () => adjustCurrent("avatar") : undefined}
               activeOpacity={0.85}
               disabled={!!uploading}
             >
-              <Avatar avatarUrl={user.avatarUrl} name={shownName} size={84} borderColor={colors.card} />
+              <AvatarWithBorder
+                avatarUrl={user.avatarUrl}
+                crop={user.avatarCrop}
+                name={shownName}
+                size={84}
+                borderId={user.borderId}
+                borderColor={colors.card}
+              />
               <View style={[styles.cameraBadge, { backgroundColor: colors.accent, borderColor: colors.card }]}>
                 {uploading === "avatar" ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.onAccent} />
                 ) : (
-                  <Ionicons name="camera" size={13} color="#FFFFFF" />
+                  <Ionicons name="camera" size={13} color={colors.onAccent} />
                 )}
               </View>
             </TouchableOpacity>
 
             <View style={styles.nameRow}>
-              <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-                {shownName}
-              </Text>
+              {/* Nome com o estilo escolhido na loja (Nomes) */}
+              <StyledName text={shownName} styleId={user.nameStyleId} scale={0.55} style={styles.styledName} />
               {isAdmin && (
                 <View style={[styles.badge, { borderColor: colors.accent }]}>
                   <Ionicons name="shield-checkmark" size={11} color={colors.accent} />
@@ -354,8 +429,8 @@ export default function Perfil() {
             {/* TAG ESPECIALISTA — só aparece para contas especialistas. Texto/ícone editáveis aqui. */}
             {isExpert && (
               <View style={[styles.expertTag, { backgroundColor: colors.accent }]}>
-                <Ionicons name="ribbon-outline" size={12} color="#FFFFFF" />
-                <Text style={styles.expertTagText}>
+                <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+                <Text style={[styles.expertTagText, { color: colors.onAccent }]}>
                   Especialista{user.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
                 </Text>
               </View>
@@ -381,9 +456,9 @@ export default function Perfil() {
           </View>
         </View>
 
-        {/* FOTO E FUNDO — toque para trocar, segure para remover. TEXTO EDITÁVEL */}
+        {/* FOTO E FUNDO — toque para trocar, segure para ajustar ou remover. TEXTO EDITÁVEL */}
         <Text style={[styles.helper, styles.imageHint, { color: colors.textSecondary }]}>
-          Toque na foto ou no fundo para trocar e segure para remover. PNG, JPG, WebP ou GIF animado (foto até{" "}
+          Toque na foto ou no fundo para trocar e segure para ajustar ou remover. PNG, JPG, WebP ou GIF animado (foto até{" "}
           {MAX_MB.avatar} MB, fundo até {MAX_MB.banner} MB).
         </Text>
         {imageMessage && (
@@ -392,25 +467,27 @@ export default function Perfil() {
           </Text>
         )}
 
-        {/* ATALHO DE NAVEGAÇÃO — especialista vê a própria vitrine (tela /perfil-publico/[id]);
-            conta normal abre o pedido para virar especialista (tela /pedir-especialista). */}
-        {isExpert ? (
-          <TouchableOpacity
-            onPress={() => router.push(`/perfil-publico/${user.id}`)}
-            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
-          >
-            <Ionicons name="eye-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
-            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ver como meus seguidores me veem</Text>
-          </TouchableOpacity>
-        ) : user?.role === "user" ? (
-          <TouchableOpacity
-            onPress={() => router.push("/pedir-especialista")}
-            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
-          >
-            <Ionicons name="ribbon-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
-            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Quero ser especialista</Text>
-          </TouchableOpacity>
-        ) : null}
+        {/* ATALHO DE NAVEGAÇÃO — ver o próprio perfil como os outros veem (tela /perfil-publico/[id]).
+            O pedido para virar especialista fica mais abaixo, depois dos dados pessoais. TEXTO EDITÁVEL */}
+        <TouchableOpacity
+          onPress={() => router.push(`/perfil-publico/${user.id}`)}
+          style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
+        >
+          <Ionicons name="eye-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+          <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>
+            {isExpert ? "Ver como meus seguidores me veem" : "Ver como os outros me veem"}
+          </Text>
+        </TouchableOpacity>
+
+        {/* ================= EM DESTAQUE (até 3 jogos no topo do perfil) ================= */}
+        <View style={styles.featured}>
+          <FeaturedGames
+            gameIds={user.featuredGameIds}
+            badgeFor={featuredBadge}
+            onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            onEdit={() => setFeaturedOpen(true)}
+          />
+        </View>
 
         {/* ================= BADGES EQUIPADAS (até 6) ================= */}
         <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline">
@@ -422,6 +499,32 @@ export default function Perfil() {
             >
               <Ionicons name="color-wand-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
               <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Equipar badges</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push("/loja")}
+              style={[styles.outlineButton, styles.badgeButton, { borderColor: colors.accent }]}
+            >
+              <Ionicons name="bag-handle-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ir para a loja</Text>
+            </TouchableOpacity>
+          </View>
+        </SectionCard>
+
+        {/* ================= PERSONALIZAÇÃO (tema, borda e nome) ================= */}
+        <SectionCard title="Personalização" icon="color-palette-outline">
+          {/* TEXTO EDITÁVEL */}
+          <Text style={[styles.helper, { color: colors.textSecondary }]}>
+            Tema: {THEMES.find((t) => t.id === (user.themeId ?? "uv"))?.name ?? "Ultravioleta"} · Borda:{" "}
+            {BORDERS.find((b) => b.id === user.borderId)?.name ?? "nenhuma"} · Nome:{" "}
+            {NAME_STYLES.find((n) => n.id === (user.nameStyleId ?? "padrao"))?.name ?? "Padrão"}
+          </Text>
+          <View style={styles.badgeButtons}>
+            <TouchableOpacity
+              onPress={() => router.push("/personalizar")}
+              style={[styles.outlineButton, styles.badgeButton, { borderColor: colors.accent }]}
+            >
+              <Ionicons name="color-palette-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Personalizar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => router.push("/loja")}
@@ -507,6 +610,17 @@ export default function Perfil() {
           />
         </SectionCard>
 
+        {/* PEDIDO DE ESPECIALISTA — conta normal abre a tela /pedir-especialista. TEXTO EDITÁVEL */}
+        {user?.role === "user" && (
+          <TouchableOpacity
+            onPress={() => router.push("/pedir-especialista")}
+            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
+          >
+            <Ionicons name="ribbon-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Quero ser especialista</Text>
+          </TouchableOpacity>
+        )}
+
         {/* ================= 3. NOTIFICAÇÕES ================= */}
         <SectionCard title="Notificações" icon="notifications-outline">
           <SwitchRow label="Solicitações de amizade" value={notifyFriendRequests} onChange={setNotifyFriendRequests} />
@@ -526,7 +640,7 @@ export default function Perfil() {
             <SwitchRow
               label="Perfil privado"
               value={privateProfile}
-              onChange={(value) => savePrivacy(value, hideGameComments)}
+              onChange={(value) => savePrivacy({ private: value, comments: hideGameComments, library: hideLibrary })}
               disabled={savingPrivacy}
             />
             {/* TEXTO EDITÁVEL */}
@@ -538,13 +652,26 @@ export default function Perfil() {
             <SwitchRow
               label="Esconder também meus comentários nas páginas de jogos"
               value={privateProfile && hideGameComments}
-              onChange={(value) => savePrivacy(true, value)}
+              onChange={(value) => savePrivacy({ private: true, comments: value, library: hideLibrary })}
               disabled={!privateProfile || savingPrivacy}
             />
             {/* TEXTO EDITÁVEL */}
             <Text style={[styles.helper, { color: colors.textSecondary }]}>
               {privateProfile
                 ? "Seus comentários somem dos jogos e do feed para quem não é seu amigo. Sua nota continua contando na média do jogo."
+                : "Ligue o perfil privado para usar esta opção."}
+            </Text>
+            {/* TEXTO EDITÁVEL */}
+            <SwitchRow
+              label="Esconder minhas listas"
+              value={privateProfile && hideLibrary}
+              onChange={(value) => savePrivacy({ private: true, comments: hideGameComments, library: value })}
+              disabled={!privateProfile || savingPrivacy}
+            />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              {privateProfile
+                ? "Quem não é seu amigo não vê suas listas (Jogando, Zerados, Quero jogar e Não gostei)."
                 : "Ligue o perfil privado para usar esta opção."}
             </Text>
             {privacyMessage && (
@@ -567,9 +694,9 @@ export default function Perfil() {
           style={[styles.primaryButton, { backgroundColor: colors.accent, opacity: saving ? 0.7 : 1 }]}
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Text style={{ fontSize: 13, color: "#FFFFFF", fontWeight: "700" }}>Salvar alterações</Text>
+            <Text style={{ fontSize: 13, color: colors.onAccent, fontWeight: "700" }}>Salvar alterações</Text>
           )}
         </TouchableOpacity>
 
@@ -690,6 +817,32 @@ export default function Perfil() {
           isPassword
         />
       </ConfirmModal>
+      <FeaturedPicker
+        visible={featuredOpen}
+        initial={user.featuredGameIds}
+        saving={featuredSaving}
+        error={featuredError}
+        onCancel={() => setFeaturedOpen(false)}
+        onSave={saveFeatured}
+      />
+      <ImageAdjustModal
+        visible={!!adjust}
+        kind={adjust?.kind ?? "avatar"}
+        uri={adjust?.uri ?? null}
+        initialCrop={adjust?.crop ?? null}
+        saving={!!uploading}
+        onCancel={() => setAdjust(null)}
+        onSave={saveAdjust}
+        onRemove={
+          adjust && !adjust.file
+            ? () => {
+                const kind = adjust.kind;
+                setAdjust(null);
+                setRemoveImageOpen(kind);
+              }
+            : undefined
+        }
+      />
     </Screen>
   );
 }
@@ -725,7 +878,8 @@ function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps)
 const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 32 },
   headerCard: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginBottom: 12 },
-  banner: { height: 120, justifyContent: "center", alignItems: "center" },
+  // Fundo na proporção BANNER_RATIO (3:2, a mesma da tela "Ajustar fundo")
+  banner: { aspectRatio: BANNER_RATIO, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   // marginBottom: sobe o conteúdo acima da parte do fundo coberta pela foto (42 = metade do avatar)
   bannerEmpty: { alignItems: "center", gap: 4, opacity: 0.85, marginBottom: 42 },
   bannerHint: { color: "#FFFFFF", fontSize: 11 },
@@ -743,7 +897,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, maxWidth: "100%" },
-  name: { fontSize: 18, fontWeight: "700", flexShrink: 1 },
+  styledName: { flexShrink: 1, maxWidth: 260 },
+  featured: { marginBottom: 12 },
   badge: {
     flexDirection: "row",
     alignItems: "center",

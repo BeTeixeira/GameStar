@@ -27,7 +27,7 @@ export default function SessionScreen() {
         Confira sua internet. Se ela estiver ok, o servidor pode estar fora do ar por alguns minutos.
       </Text>
       <TouchableOpacity onPress={retrySession} style={[styles.button, { backgroundColor: colors.accent }]}>
-        <Text style={styles.buttonText}>Tentar de novo</Text>
+        <Text style={[styles.buttonText, { color: colors.onAccent }]}>Tentar de novo</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={logout} style={styles.link}>
         <Text style={{ fontSize: 13, color: colors.textSecondary }}>Entrar com outra conta</Text>

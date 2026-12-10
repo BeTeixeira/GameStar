@@ -27,6 +27,7 @@ import FilterPills from "../../components/FilterPills";
 import ReportModal from "../../components/ReportModal";
 import Tag from "../../components/Tag";
 import CommentSheet from "../../components/CommentSheet";
+import { useShareReview } from "../../context/ShareReviewContext";
 import GameBanner from "../../components/game/GameBanner";
 import CommentTabs, { CommentTab } from "../../components/game/CommentTabs";
 import CommentCard from "../../components/game/CommentCard";
@@ -92,6 +93,7 @@ export default function DetalheJogo() {
   const { statuses, setStatus, myReviewFor, refreshMyReviews } = useLibrary();
   const { isFollowing, toggleFollow } = useFollow();
   const game = getGame(id);
+  const { shareReview } = useShareReview();
 
   const [tab, setTab] = useState<CommentTab>("all");
   const [sort, setSort] = useState<Sort>("recent");
@@ -479,6 +481,11 @@ export default function DetalheJogo() {
             onToggleFollow={() => toggleFollow(review.userId).catch((e) => setNotice(e.message ?? "Não foi possível seguir o especialista."))}
             onToggleLike={() => toggleLike(review)}
             onMenu={() => setMenuTarget(review)}
+            onShare={
+              mine
+                ? () => shareReview({ gameTitle: game?.title ?? review.gameTitle ?? "", cover: game?.image?.uri ?? null, rating: review.rating, body: review.body })
+                : undefined
+            }
           />
         );
       }
@@ -541,6 +548,7 @@ export default function DetalheJogo() {
       ) : (
         <CommentComposerBar
           avatarUrl={user?.avatarUrl ?? null}
+          avatarCrop={user?.avatarCrop}
           name={user?.displayName || user?.username || "Você"}
           // TEXTOS EDITÁVEIS
           label={myReview ? "Editar seu comentário" : isExpert ? "Deixar comentário especialista" : "Escreva um comentário…"}
