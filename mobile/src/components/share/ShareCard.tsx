@@ -39,7 +39,13 @@ export function cardLayout(format: ShareFormat) {
 }
 
 // Limite do trecho da análise; passou disso, corta na palavra e põe "[...]".
-const BODY_LIMIT: Record<ShareFormat, number> = { story: 260, feed: 170 };
+const BODY_LIMIT: Record<ShareFormat, number> = { story: 220, feed: 150 };
+
+// Áreas seguras: o Instagram cobre o topo e a parte de baixo do story com botões e a legenda
+// (≈13% e ≈19% da altura), e no feed pode recortar a imagem em quadrado. Tudo o que importa
+// fica dentro dessas margens.
+const STORY_SAFE = { top: 0.13, bottom: 0.19 };
+const FEED_SAFE = (1350 - 1080) / 2 / 1350; // faixa de cima e de baixo fora do quadrado central
 const STAR = "#FFC83D";
 
 function excerpt(text: string, limit: number) {
@@ -69,9 +75,9 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
   );
 
   const logo = (
-    <View style={[styles.row, { gap: 9 * u }]}>
-      <Image source={require("../../../assets/logo-gs.png")} style={{ width: 34 * u, height: 34 * u, borderRadius: 9 * u }} />
-      <T style={{ color: "#FFFFFF", fontSize: 21 * u, fontWeight: "800" }}>
+    <View style={[styles.row, { gap: 8 * u }]}>
+      <Image source={require("../../../assets/logo-gs.png")} style={{ width: 28 * u, height: 28 * u, borderRadius: 7 * u }} />
+      <T style={{ color: "#FFFFFF", fontSize: 18 * u, fontWeight: "800" }}>
         Game<T style={{ color: gradient.accent }}>Star</T>
       </T>
     </View>
@@ -81,26 +87,26 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
     <View style={[styles.row, { gap: 12 * u }]}>
       <T style={{ color: STAR, fontSize: big * u, fontWeight: "800", lineHeight: big * 1.1 * u }}>{note}</T>
       <View style={{ gap: 4 * u }}>
-        {starsRow(17 * u)}
+        {starsRow(15 * u)}
         {/* TEXTO EDITÁVEL */}
-        <T style={{ color: "#FFFFFFCC", fontSize: 12 * u }}>de 5 estrelas</T>
+        <T style={{ color: "#FFFFFFCC", fontSize: 11 * u }}>de 5 estrelas</T>
       </View>
     </View>
   );
 
   const quote = (
-    <View style={[styles.quote, { padding: 16 * u, borderRadius: 14 * u, gap: 12 * u }]}>
+    <View style={[styles.quote, { padding: 14 * u, borderRadius: 14 * u, gap: 10 * u }]}>
       {!!data.body && (
-        <T style={{ color: "#FFFFFF", fontSize: (story ? 15 : 13.5) * u, lineHeight: (story ? 22 : 19) * u }}>
+        <T style={{ color: "#FFFFFF", fontSize: (story ? 14 : 12.5) * u, lineHeight: (story ? 20 : 17.5) * u }}>
           “{excerpt(data.body, BODY_LIMIT[format])}”
         </T>
       )}
-      <View style={[styles.row, { gap: 10 * u }]}>
+      <View style={[styles.row, { gap: 9 * u }]}>
         <View
           style={{
-            width: 30 * u,
-            height: 30 * u,
-            borderRadius: 15 * u,
+            width: 26 * u,
+            height: 26 * u,
+            borderRadius: 13 * u,
             backgroundColor: gradient.accent,
             overflow: "hidden",
             alignItems: "center",
@@ -110,15 +116,15 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
           {avatar ? (
             <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
-            <T style={{ color: c0, fontSize: 14 * u, fontWeight: "800" }}>{author.name.slice(0, 1).toUpperCase()}</T>
+            <T style={{ color: c0, fontSize: 12 * u, fontWeight: "800" }}>{author.name.slice(0, 1).toUpperCase()}</T>
           )}
         </View>
         <View style={{ flex: 1 }}>
-          <T style={{ color: "#FFFFFF", fontSize: 14 * u, fontWeight: "700" }} numberOfLines={1}>
+          <T style={{ color: "#FFFFFF", fontSize: 13 * u, fontWeight: "700" }} numberOfLines={1}>
             {author.name}
           </T>
           {/* TEXTO EDITÁVEL */}
-          <T style={{ color: "#FFFFFFB3", fontSize: 11.5 * u }}>
+          <T style={{ color: "#FFFFFFB3", fontSize: 10.5 * u }}>
             avaliou com {stars} {stars === 1 ? "estrela" : "estrelas"}
           </T>
         </View>
@@ -126,59 +132,65 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
     </View>
   );
 
-  // TEXTO EDITÁVEL
+  // TEXTO EDITÁVEL — convite para o app, dentro da própria imagem
   const footer = (
-    <T style={{ color: "#FFFFFFD9", fontSize: 13 * u, textAlign: "center" }}>Descubra e avalie jogos no GameStar</T>
+    <T style={{ color: "#FFFFFFD9", fontSize: 12 * u, textAlign: "center", lineHeight: 16 * u }}>
+      Quer ver mais avaliações deste e de outros jogos?{"\n"}
+      <T style={{ fontWeight: "800", color: gradient.accent }}>Vem pro GameStar!</T>
+    </T>
   );
 
   const coverImage = data.cover ? (
-    <Image
-      source={{ uri: data.cover }}
-      style={StyleSheet.absoluteFill}
-      resizeMode="cover"
-      onLoadEnd={onCoverReady}
-    />
+    <Image source={{ uri: data.cover }} style={StyleSheet.absoluteFill} resizeMode="cover" onLoadEnd={onCoverReady} />
   ) : (
-    <Ionicons name="game-controller-outline" size={60 * u} color="#FFFFFF55" />
+    <Ionicons name="game-controller-outline" size={50 * u} color="#FFFFFF55" />
   );
 
   return (
     <View ref={ref} collapsable={false} style={{ width, height, overflow: "hidden", backgroundColor: c0 }}>
       {story ? (
         <>
-          <LinearGradient colors={[c0, c0, c1, c2]} locations={[0, 0.45, 0.75, 1]} style={StyleSheet.absoluteFill} />
-          {/* capa grande no topo, que se apaga no degradê */}
+          <LinearGradient colors={[c0, c0, c1, c2]} locations={[0, 0.4, 0.7, 1]} style={StyleSheet.absoluteFill} />
+          {/* capa no topo, que se apaga no degradê (fundo decorativo: pode ficar sob os botões) */}
           <View style={[styles.storyCover, { height: height * 0.5 }]}>
             {coverImage}
-            <LinearGradient colors={[`${c0}00`, `${c0}00`, c0]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-            <LinearGradient colors={[`${c0}99`, `${c0}00`]} style={[styles.topShade, { height: 90 * u }]} />
+            <LinearGradient colors={[`${c0}00`, `${c0}33`, c0]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
           </View>
-          <View style={{ position: "absolute", top: 26 * u, left: 24 * u }}>{logo}</View>
-          <View style={{ position: "absolute", left: 24 * u, right: 24 * u, top: height * 0.47, gap: 14 * u }}>
-            <T style={{ color: "#FFFFFF", fontSize: 25 * u, fontWeight: "800", lineHeight: 30 * u }} numberOfLines={2}>
+          <View style={{ position: "absolute", top: height * STORY_SAFE.top, left: 24 * u }}>{logo}</View>
+          {/* conteúdo preso de baixo para cima, acima da área da legenda do Instagram */}
+          <View style={{ position: "absolute", left: 24 * u, right: 24 * u, bottom: height * STORY_SAFE.bottom, gap: 12 * u }}>
+            <T style={{ color: "#FFFFFF", fontSize: 22 * u, fontWeight: "800", lineHeight: 27 * u }} numberOfLines={2}>
               {data.gameTitle}
             </T>
-            {rating(54)}
+            {rating(46)}
             {quote}
-            <View style={{ marginTop: 6 * u }}>{footer}</View>
+            <View style={{ marginTop: 4 * u }}>{footer}</View>
           </View>
         </>
       ) : (
         <>
           <LinearGradient colors={[c0, c1, c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-          <View style={{ flex: 1, padding: 22 * u, gap: 16 * u }}>
+          {/* tudo dentro do quadrado central, para o recorte quadrado do Instagram não cortar nada */}
+          <View
+            style={{
+              flex: 1,
+              paddingHorizontal: 24 * u,
+              paddingVertical: height * FEED_SAFE + 6 * u,
+              justifyContent: "space-between",
+            }}
+          >
             {logo}
-            <View style={[styles.row, { gap: 16 * u, alignItems: "flex-start" }]}>
-              <View style={[styles.feedCover, { width: 112 * u, height: 168 * u, borderRadius: 12 * u }]}>{coverImage}</View>
-              <View style={{ flex: 1, gap: 10 * u, paddingTop: 4 * u }}>
-                <T style={{ color: "#FFFFFF", fontSize: 21 * u, fontWeight: "800", lineHeight: 26 * u }} numberOfLines={3}>
+            <View style={[styles.row, { gap: 14 * u, alignItems: "flex-start" }]}>
+              <View style={[styles.feedCover, { width: 86 * u, height: 129 * u, borderRadius: 10 * u }]}>{coverImage}</View>
+              <View style={{ flex: 1, gap: 8 * u, paddingTop: 2 * u }}>
+                <T style={{ color: "#FFFFFF", fontSize: 18 * u, fontWeight: "800", lineHeight: 22 * u }} numberOfLines={3}>
                   {data.gameTitle}
                 </T>
-                {rating(44)}
+                {rating(38)}
               </View>
             </View>
             {quote}
-            <View style={{ flex: 1, justifyContent: "flex-end" }}>{footer}</View>
+            {footer}
           </View>
         </>
       )}
@@ -197,7 +209,6 @@ function T(props: React.ComponentProps<typeof Text>) {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   storyCover: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", justifyContent: "center" },
-  topShade: { position: "absolute", top: 0, left: 0, right: 0 },
   quote: { backgroundColor: "#0000004D", borderWidth: 1, borderColor: "#FFFFFF26" },
   feedCover: { overflow: "hidden", backgroundColor: "#FFFFFF14", alignItems: "center", justifyContent: "center" },
 });

@@ -7,7 +7,7 @@ import { useAppTheme } from "../../theme/ThemeContext";
 import { SHARE_GRADIENTS, randomGradientIndex } from "../../data/shareGradients";
 import AccentButton from "../AccentButton";
 import FilterPills from "../FilterPills";
-import ShareCard, { ShareAuthor, ShareCardData, ShareFormat, cardLayout } from "./ShareCard";
+import ShareCard, { SHARE_SIZES, ShareAuthor, ShareCardData, ShareFormat, cardLayout } from "./ShareCard";
 
 type Props = {
   data: ShareCardData | null;
@@ -53,7 +53,8 @@ export default function ShareReviewModal({ data, author, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const uri = await captureRef(cardRef, { format: "png", quality: 1, result: "tmpfile" });
+      // tamanho exato do molde (1080×1920 ou 1080×1350), seja qual for a densidade da tela
+      const uri = await captureRef(cardRef, { format: "png", quality: 1, result: "tmpfile", ...SHARE_SIZES[format] });
       if (!(await Sharing.isAvailableAsync())) throw new Error("sharing unavailable");
       // TEXTO EDITÁVEL
       await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Compartilhar avaliação" });
