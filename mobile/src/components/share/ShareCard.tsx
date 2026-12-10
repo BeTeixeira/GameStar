@@ -39,12 +39,12 @@ export function cardLayout(format: ShareFormat) {
 }
 
 // Limite do trecho da análise; passou disso, corta na palavra e põe "[...]".
-const BODY_LIMIT: Record<ShareFormat, number> = { story: 220, feed: 150 };
+const BODY_LIMIT: Record<ShareFormat, number> = { story: 170, feed: 150 };
 
 // Áreas seguras: o Instagram cobre o topo e a parte de baixo do story com botões e a legenda
 // (≈13% e ≈19% da altura), e no feed pode recortar a imagem em quadrado. Tudo o que importa
 // fica dentro dessas margens.
-const STORY_SAFE = { top: 0.13, bottom: 0.19 };
+const STORY_SAFE = { top: 0.09, bottom: 0.06 };
 const FEED_SAFE = (1350 - 1080) / 2 / 1350; // faixa de cima e de baixo fora do quadrado central
 const STAR = "#FFC83D";
 
@@ -75,7 +75,13 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
   );
 
   const logo = (
-    <View style={[styles.row, { gap: 8 * u }]}>
+    <View
+      style={[
+        styles.row,
+        styles.logoPill,
+        { gap: 8 * u, paddingVertical: 5 * u, paddingLeft: 5 * u, paddingRight: 14 * u, borderRadius: 30 * u },
+      ]}
+    >
       <Image source={require("../../../assets/logo-gs.png")} style={{ width: 28 * u, height: 28 * u, borderRadius: 7 * u }} />
       <T style={{ color: "#FFFFFF", fontSize: 18 * u, fontWeight: "800" }}>
         Game<T style={{ color: gradient.accent }}>Star</T>
@@ -97,7 +103,7 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
   const quote = (
     <View style={[styles.quote, { padding: 14 * u, borderRadius: 14 * u, gap: 10 * u }]}>
       {!!data.body && (
-        <T style={{ color: "#FFFFFF", fontSize: (story ? 14 : 12.5) * u, lineHeight: (story ? 20 : 17.5) * u }}>
+        <T style={{ color: "#FFFFFF", fontSize: (story ? 13.5 : 12.5) * u, lineHeight: (story ? 19 : 17.5) * u }} numberOfLines={5}>
           “{excerpt(data.body, BODY_LIMIT[format])}”
         </T>
       )}
@@ -150,21 +156,33 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
     <View ref={ref} collapsable={false} style={{ width, height, overflow: "hidden", backgroundColor: c0 }}>
       {story ? (
         <>
-          <LinearGradient colors={[c0, c0, c1, c2]} locations={[0, 0.4, 0.7, 1]} style={StyleSheet.absoluteFill} />
-          {/* capa no topo, que se apaga no degradê (fundo decorativo: pode ficar sob os botões) */}
-          <View style={[styles.storyCover, { height: height * 0.5 }]}>
-            {coverImage}
-            <LinearGradient colors={[`${c0}00`, `${c0}33`, c0]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[c0, c1, c2]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+          {/* fundo: a capa bem apagada, só para dar clima */}
+          <View style={[styles.storyBackdrop, { height: height * 0.55 }]}>
+            {data.cover && <Image source={{ uri: data.cover }} style={[StyleSheet.absoluteFill, { opacity: 0.22 }]} resizeMode="cover" />}
+            <LinearGradient colors={[`${c0}00`, c0]} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
           </View>
-          <View style={{ position: "absolute", top: height * STORY_SAFE.top, left: 24 * u }}>{logo}</View>
-          {/* conteúdo preso de baixo para cima, acima da área da legenda do Instagram */}
-          <View style={{ position: "absolute", left: 24 * u, right: 24 * u, bottom: height * STORY_SAFE.bottom, gap: 12 * u }}>
-            <T style={{ color: "#FFFFFF", fontSize: 22 * u, fontWeight: "800", lineHeight: 27 * u }} numberOfLines={2}>
+          {/* de cima para baixo, dentro das margens que o Instagram cobre com botões */}
+          <View
+            style={{
+              flex: 1,
+              paddingHorizontal: 24 * u,
+              paddingTop: height * STORY_SAFE.top,
+              paddingBottom: height * STORY_SAFE.bottom,
+              gap: 10 * u,
+            }}
+          >
+            <View style={{ alignSelf: "flex-start" }}>{logo}</View>
+            {/* capa do jogo menor, com recuo em cima, quase quadrada */}
+            <View style={[styles.storyCover, { width: 240 * u, height: 160 * u, borderRadius: 16 * u, marginTop: 6 * u }]}>
+              {coverImage}
+            </View>
+            <T style={{ color: "#FFFFFF", fontSize: 20 * u, fontWeight: "800", lineHeight: 25 * u, marginTop: 4 * u }} numberOfLines={2}>
               {data.gameTitle}
             </T>
-            {rating(46)}
+            {rating(40)}
             {quote}
-            <View style={{ marginTop: 4 * u }}>{footer}</View>
+            <View style={{ flex: 1, justifyContent: "flex-end" }}>{footer}</View>
           </View>
         </>
       ) : (
@@ -179,7 +197,7 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
               justifyContent: "space-between",
             }}
           >
-            {logo}
+            <View style={{ alignSelf: "flex-start" }}>{logo}</View>
             <View style={[styles.row, { gap: 14 * u, alignItems: "flex-start" }]}>
               <View style={[styles.feedCover, { width: 86 * u, height: 129 * u, borderRadius: 10 * u }]}>{coverImage}</View>
               <View style={{ flex: 1, gap: 8 * u, paddingTop: 2 * u }}>
@@ -208,7 +226,17 @@ function T(props: React.ComponentProps<typeof Text>) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
-  storyCover: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", justifyContent: "center" },
+  storyBackdrop: { position: "absolute", top: 0, left: 0, right: 0 },
+  storyCover: {
+    alignSelf: "center",
+    overflow: "hidden",
+    backgroundColor: "#FFFFFF14",
+    borderWidth: 1,
+    borderColor: "#FFFFFF26",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoPill: { backgroundColor: "#00000073", borderWidth: 1, borderColor: "#FFFFFF1F" },
   quote: { backgroundColor: "#0000004D", borderWidth: 1, borderColor: "#FFFFFF26" },
   feedCover: { overflow: "hidden", backgroundColor: "#FFFFFF14", alignItems: "center", justifyContent: "center" },
 });
