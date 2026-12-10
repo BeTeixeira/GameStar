@@ -89,11 +89,11 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
     </View>
   );
 
-  const rating = (big: number) => (
-    <View style={[styles.row, { gap: 12 * u }]}>
+  const rating = (big: number, star = 15) => (
+    <View style={[styles.row, { gap: 10 * u }]}>
       <T style={{ color: STAR, fontSize: big * u, fontWeight: "800", lineHeight: big * 1.1 * u }}>{note}</T>
       <View style={{ gap: 4 * u }}>
-        {starsRow(15 * u)}
+        {starsRow(star * u)}
         {/* TEXTO EDITÁVEL */}
         <T style={{ color: "#FFFFFFCC", fontSize: 11 * u }}>de 5 estrelas</T>
       </View>
@@ -161,18 +161,18 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
               paddingHorizontal: 24 * u,
               paddingTop: height * STORY_SAFE.top,
               paddingBottom: height * STORY_SAFE.bottom,
-              gap: 8 * u,
+              gap: 6 * u,
             }}
           >
             <View style={{ alignSelf: "flex-start" }}>{logo}</View>
             {/* capa do jogo em pé (2:3, igual ao catálogo), centralizada e com recuo em cima */}
-            <View style={[styles.storyCover, { width: 150 * u, height: 225 * u, borderRadius: 12 * u, marginTop: 4 * u }]}>
+            <View style={[styles.storyCover, { width: 160 * u, height: 240 * u, borderRadius: 12 * u, marginTop: 4 * u }]}>
               {coverImage}
             </View>
-            <T style={{ color: "#FFFFFF", fontSize: 20 * u, fontWeight: "800", lineHeight: 25 * u, marginTop: 4 * u }} numberOfLines={2}>
+            <T style={{ color: "#FFFFFF", fontSize: 17 * u, fontWeight: "800", lineHeight: 21 * u, marginTop: 4 * u }} numberOfLines={2}>
               {data.gameTitle}
             </T>
-            {rating(40)}
+            {rating(32, 13)}
             {quote}
             <View style={{ flex: 1, justifyContent: "flex-end" }}>{footer}</View>
           </View>
