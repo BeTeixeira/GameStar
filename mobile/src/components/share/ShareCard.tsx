@@ -44,7 +44,7 @@ const BODY_LIMIT: Record<ShareFormat, number> = { story: 140, feed: 140 };
 // Áreas seguras: o Instagram cobre o topo e a parte de baixo do story com botões e a legenda
 // (≈13% e ≈19% da altura), e no feed pode recortar a imagem em quadrado. Tudo o que importa
 // fica dentro dessas margens.
-const STORY_SAFE = { top: 0.09, bottom: 0.06 };
+const STORY_SAFE = { top: 0.09, bottom: 0.05 };
 const FEED_SAFE = (1350 - 1080) / 2 / 1350; // faixa de cima e de baixo fora do quadrado central
 const STAR = "#FFC83D";
 
@@ -79,11 +79,11 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
       style={[
         styles.row,
         styles.logoPill,
-        { gap: 8 * u, paddingVertical: 5 * u, paddingLeft: 5 * u, paddingRight: 14 * u, borderRadius: 30 * u },
+        { gap: 6 * u, paddingVertical: 4 * u, paddingLeft: 4 * u, paddingRight: 11 * u, borderRadius: 30 * u },
       ]}
     >
-      <Image source={require("../../../assets/logo-gs.png")} style={{ width: 28 * u, height: 28 * u, borderRadius: 7 * u }} />
-      <T style={{ color: "#FFFFFF", fontSize: 18 * u, fontWeight: "800" }}>
+      <Image source={require("../../../assets/logo-gs.png")} style={{ width: 20 * u, height: 20 * u, borderRadius: 5 * u }} />
+      <T style={{ color: "#FFFFFF", fontSize: 13 * u, fontWeight: "800" }}>
         Game<T style={{ color: gradient.accent }}>Star</T>
       </T>
     </View>
@@ -166,7 +166,7 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
           >
             <View style={{ alignSelf: "flex-start" }}>{logo}</View>
             {/* capa do jogo em pé (2:3, igual ao catálogo), centralizada e com recuo em cima */}
-            <View style={[styles.storyCover, { width: 130 * u, height: 195 * u, borderRadius: 12 * u, marginTop: 6 * u }]}>
+            <View style={[styles.storyCover, { width: 150 * u, height: 225 * u, borderRadius: 12 * u, marginTop: 4 * u }]}>
               {coverImage}
             </View>
             <T style={{ color: "#FFFFFF", fontSize: 20 * u, fontWeight: "800", lineHeight: 25 * u, marginTop: 4 * u }} numberOfLines={2}>
