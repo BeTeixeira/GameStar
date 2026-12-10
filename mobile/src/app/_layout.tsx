@@ -57,6 +57,7 @@ function RootStack() {
           <Stack.Screen name="personalizar" />
           <Stack.Screen name="jogo/[id]" />
           <Stack.Screen name="perfil-publico/[id]" />
+          <Stack.Screen name="listas/[id]" />
           <Stack.Screen name="pedir-especialista" />
           <Stack.Screen name="avisos" />
         </Stack.Protected>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -14,11 +14,13 @@ import ModerationActions from "../../components/moderation/ModerationActions";
 import BadgeImage from "../../components/BadgeImage";
 import FriendButton from "../../components/FriendButton";
 import { BADGE_IMAGES } from "../../data/badgeImages";
-import { useAppTheme } from "../../theme/ThemeContext";
+import { ThemeOverride, useAppTheme } from "../../theme/ThemeContext";
+import FeaturedGames from "../../components/FeaturedGames";
+import { listBadge } from "../../data/profileLists";
 import { useAuth } from "../../context/AuthContext";
 import { useFollow } from "../../context/FollowContext";
 import { ApiError, api, mediaUrl } from "../../services/api";
-import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, Review, mapApiReview } from "../../types";
+import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, LibraryStatus, Review, mapApiReview } from "../../types";
 import { confirmAction } from "../../utils/confirm";
 
 // PERFIL PÚBLICO — rota "/perfil-publico/{id}".
@@ -28,7 +30,21 @@ import { confirmAction } from "../../utils/confirm";
 // Perfil privado visto por quem não é amigo: a API manda content_hidden (sem bio) e
 // recusa os comentários com 403; a tela mostra o aviso no lugar deles.
 // Moderador/admin também vê o bloco de moderação e a lixeira em cada seção.
+//
+// A tela aparece com o TEMA DO DONO do perfil (o que ele equipou na loja).
+// Ordem: capa → foto e nome → Em destaque → Ver lista de jogos → Análises.
 export default function PerfilPublico() {
+  const { theme } = useAppTheme();
+  const [ownerTheme, setOwnerTheme] = useState<string | null | undefined>(undefined);
+  // Enquanto o perfil carrega, fica o tema de quem está vendo
+  return (
+    <ThemeOverride themeId={ownerTheme === undefined ? theme.id : ownerTheme}>
+      <PublicProfileView onOwnerTheme={setOwnerTheme} />
+    </ThemeOverride>
+  );
+}
+
+function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | null) => void }) {
   const { colors } = useAppTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,6 +57,8 @@ export default function PerfilPublico() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [contentHidden, setContentHidden] = useState(false);
+  // Listas da pessoa (null = escondidas por ela ou indisponíveis)
+  const [library, setLibrary] = useState<Record<string, LibraryStatus> | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -57,6 +75,7 @@ export default function PerfilPublico() {
     Promise.all([api.get<ApiPublicProfile>(`/api/v1/users/${id}/profile`), loadReviews()])
       .then(([p, r]) => {
         setProfile(p);
+        onOwnerTheme(p.theme_id ?? null);
         setContentHidden(!!p.content_hidden || r === null);
         setReviews(
           (r ?? []).map(mapApiReview).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date))
@@ -65,12 +84,26 @@ export default function PerfilPublico() {
       })
       .catch((e) => setError(e.message ?? "Não foi possível carregar o perfil."))
       .finally(() => setLoading(false));
+    // Listas: 403 quando a pessoa escondeu (perfil privado); o botão some
+    setLibrary(null);
+    api
+      .get<{ game_id: string; status: LibraryStatus }[]>(`/api/v1/library/users/${id}`)
+      .then((entries) => setLibrary(Object.fromEntries(entries.map((e) => [e.game_id, e.status]))))
+      .catch(() => setLibrary(null));
     // As badges são um extra: se falharem, o perfil abre mesmo assim
     api
       .get<{ equipped: (string | null)[] }>(`/api/v1/badges/users/${id}`)
       .then((r) => setBadges(r.equipped.filter((badgeId): badgeId is string => !!badgeId && !!BADGE_IMAGES[badgeId])))
       .catch(() => setBadges([]));
-  }, [id]);
+  }, [id, onOwnerTheme]);
+
+  // Selo dos destaques: a nota que o dono deu; sem nota, a lista em que o jogo está
+  const ratings = useMemo(() => new Map(reviews.map((r) => [r.gameId, r.rating])), [reviews]);
+  const badgeFor = (gameId: string) => {
+    const rating = ratings.get(gameId);
+    return rating ? `★ ${rating}` : listBadge(library?.[gameId]);
+  };
+  const libraryCount = library ? Object.keys(library).length : 0;
 
   const deleteReview = (review: Review) =>
     confirmAction(`Excluir o comentário sobre ${review.gameTitle ?? "este jogo"}?`, async () => {
@@ -98,25 +131,33 @@ export default function PerfilPublico() {
         <Text style={{ color: colors.danger, fontSize: 12, padding: 14 }}>{error ?? "Perfil não encontrado."}</Text>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {!!error && <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text>}
-          {/* FUNDO DO PERFIL — o mesmo que a pessoa escolheu no próprio perfil (GIF continua animado) */}
-          {!!mediaUrl(profile.banner_url) && (
-            <View style={[styles.banner, { backgroundColor: colors.card }]}>
+          {/* CAPA — a mesma que a pessoa escolheu no próprio perfil (GIF continua animado) */}
+          <View style={[styles.banner, { backgroundColor: colors.card }, !mediaUrl(profile.banner_url) && styles.noBanner]}>
+            {!!mediaUrl(profile.banner_url) && (
               <CroppedImage uri={mediaUrl(profile.banner_url)!} crop={profile.banner_crop ?? null} />
-            </View>
-          )}
-          <View style={styles.identity}>
-            {/* Foto com a borda do dono (a borda passa por fora: margem para não cobrir o nome) */}
-            <AvatarWithBorder
-              avatarUrl={profile.avatar_url}
-              crop={profile.avatar_crop}
-              name={name}
-              size={64}
-              borderId={profile.border_id}
-              style={profile.border_id ? styles.borderedAvatar : undefined}
-            />
-            <View style={{ flex: 1, gap: 4 }}>
-              <StyledName text={name} styleId={profile.name_style_id} scale={0.45} />
+            )}
+          </View>
+
+          <View style={styles.body}>
+            {!!error && <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text>}
+
+            {/* FOTO E NOME — foto centralizada sobre a capa, com a borda e o nome com estilo do dono */}
+            <View style={styles.identity}>
+              <AvatarWithBorder
+                avatarUrl={profile.avatar_url}
+                crop={profile.avatar_crop}
+                name={name}
+                size={92}
+                borderId={profile.border_id}
+                borderColor={colors.background}
+              />
+              <StyledName
+                text={name}
+                styleId={profile.name_style_id}
+                scale={0.55}
+                style={[styles.name, profile.border_id ? styles.nameBelowBorder : null]}
+              />
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>@{profile.username}</Text>
               {isExpert && (
                 <View style={[styles.tag, { backgroundColor: colors.accent }]}>
                   <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
@@ -128,91 +169,120 @@ export default function PerfilPublico() {
               {isExpert && !!profile.company && (
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{profile.company}</Text>
               )}
-              <Text style={{ color: colors.textSecondary, fontSize: 11 }}>@{profile.username}</Text>
+              {!!profile.bio && <Text style={[styles.bio, { color: colors.textPrimary }]}>{profile.bio}</Text>}
             </View>
-          </View>
 
-          {!!profile.bio && <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{profile.bio}</Text>}
+            {badges.length > 0 && (
+              <View style={styles.badges} accessibilityLabel={`${badges.length} badges equipadas`}>
+                {badges.map((badgeId) => (
+                  <BadgeImage key={badgeId} id={badgeId} size={40} />
+                ))}
+              </View>
+            )}
 
-          {badges.length > 0 && (
-            <View style={styles.badges} accessibilityLabel={`${badges.length} badges equipadas`}>
-              {badges.map((badgeId) => (
-                <BadgeImage key={badgeId} id={badgeId} size={40} />
-              ))}
-            </View>
-          )}
-
-          {isExpert && (
+            {/* NÚMEROS — numa linha só */}
             <View style={styles.row}>
-              <StatTile value={profile.followers_count} label="Seguidores" />
-              <StatTile value={reviews.length} label="Análises" />
+              {isExpert && <StatTile value={profile.followers_count} label="Seguidores" />}
+              <StatTile value={reviews.length} label={isExpert ? "Análises" : "Avaliações"} />
               <StatTile value={avg === "–" ? "–" : `${avg} ★`} label="Média" />
+              {!isExpert && <StatTile value={library ? libraryCount : "–"} label="Na lista" />}
             </View>
-          )}
 
-          {/* SEGUIR — não aparece na própria vitrine */}
-          {!isMe && isExpert && (
-            <TouchableOpacity
-              onPress={() => toggleFollow(profile.id).catch((e) => setError(e.message ?? "Não foi possível seguir."))}
-              style={[
-                styles.followButton,
-                { backgroundColor: isFollowing(profile.id) ? "transparent" : colors.accent, borderColor: colors.accent },
-              ]}
-            >
-              <Text style={{ color: colors.onAccent, fontSize: 13, fontWeight: "700" }}>
-                {isFollowing(profile.id) ? "Seguindo" : "Seguir"}
-              </Text>
-            </TouchableOpacity>
-          )}
+            {/* SEGUIR — não aparece na própria vitrine */}
+            {!isMe && isExpert && (
+              <TouchableOpacity
+                onPress={() => toggleFollow(profile.id).catch((e) => setError(e.message ?? "Não foi possível seguir."))}
+                style={[
+                  styles.followButton,
+                  { backgroundColor: isFollowing(profile.id) ? "transparent" : colors.accent, borderColor: colors.accent },
+                ]}
+              >
+                <Text style={{ color: isFollowing(profile.id) ? colors.accent : colors.onAccent, fontSize: 13, fontWeight: "700" }}>
+                  {isFollowing(profile.id) ? "Seguindo" : "Seguir"}
+                </Text>
+              </TouchableOpacity>
+            )}
 
-          {/* AMIZADE — entre contas normais; especialistas usam "Seguir" e não têm amigos */}
-          {!isMe && !isExpert && me?.accountType !== "especialista" && (
-            <FriendButton userId={profile.id} username={profile.username} />
-          )}
+            {/* AMIZADE — entre contas normais; especialistas usam "Seguir" e não têm amigos */}
+            {!isMe && !isExpert && me?.accountType !== "especialista" && (
+              <FriendButton userId={profile.id} username={profile.username} />
+            )}
 
-          <ModerationActions profile={profile} onChange={setProfile} />
+            {/* EM DESTAQUE — até 3 jogos escolhidos pelo dono */}
+            <FeaturedGames
+              gameIds={profile.featured_game_ids ?? []}
+              badgeFor={badgeFor}
+              onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            />
 
-          <Text style={[styles.section, { color: colors.textPrimary }]}>{isExpert ? "Análises" : "Comentários"}</Text>
-          {contentHidden ? (
-            <View style={[styles.privateBox, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-              <Ionicons name="lock-closed-outline" size={22} color={colors.textSecondary} />
-              {/* TEXTO EDITÁVEL */}
-              <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>Este perfil é privado</Text>
-              {/* TEXTO EDITÁVEL */}
-              <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: "center" }}>
-                Só amigos veem a bio e os comentários de {name}.
-              </Text>
-            </View>
-          ) : reviews.length === 0 ? (
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Nenhum comentário publicado ainda.</Text>
-          ) : (
-            reviews.map((r) => (
-              <ProfileGameSection
-                key={r.id}
-                review={r}
-                showExpertDetails={isExpert}
-                onOpenGame={() => router.push(`/jogo/${r.gameId}`)}
-                onDelete={canDeleteReviews && !isMe ? () => deleteReview(r) : undefined}
-              />
-            ))
-          )}
+            {/* VER LISTA DE JOGOS — some quando a pessoa escondeu as listas (perfil privado) */}
+            {!!library && !profile.library_hidden && (
+              <TouchableOpacity
+                onPress={() => router.push({ pathname: "/listas/[id]", params: { id: profile.id, nome: name, tema: profile.theme_id ?? "" } })}
+                style={[styles.listButton, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+              >
+                <Ionicons name="albums-outline" size={18} color={colors.accent} />
+                {/* TEXTO EDITÁVEL */}
+                <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>Ver lista de jogos</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                  {libraryCount} {libraryCount === 1 ? "jogo" : "jogos"}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+
+            <ModerationActions profile={profile} onChange={setProfile} />
+
+            {/* ANÁLISES EM EVIDÊNCIA. TEXTO EDITÁVEL */}
+            <Text style={[styles.section, { color: colors.textPrimary }]}>{isExpert ? "Análises" : "Avaliações"}</Text>
+            {contentHidden ? (
+              <View style={[styles.privateBox, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <Ionicons name="lock-closed-outline" size={22} color={colors.textSecondary} />
+                {/* TEXTO EDITÁVEL */}
+                <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>Este perfil é privado</Text>
+                {/* TEXTO EDITÁVEL */}
+                <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: "center" }}>
+                  Só amigos veem a bio e as avaliações de {name}.
+                </Text>
+              </View>
+            ) : reviews.length === 0 ? (
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Nenhuma avaliação publicada ainda.</Text>
+            ) : (
+              reviews.map((r) => (
+                <ProfileGameSection
+                  key={r.id}
+                  review={r}
+                  showExpertDetails={isExpert}
+                  onOpenGame={() => router.push(`/jogo/${r.gameId}`)}
+                  onDelete={canDeleteReviews && !isMe ? () => deleteReview(r) : undefined}
+                />
+              ))
+            )}
+          </View>
         </ScrollView>
       )}
     </Screen>
   );
 }
 
+const AVATAR = 92;
+
 const styles = StyleSheet.create({
-  content: { padding: 14, gap: 12 },
-  identity: { flexDirection: "row", alignItems: "center", gap: 12 },
+  content: { paddingBottom: 24 },
   // BANNER_RATIO (3:2), a mesma proporção do fundo no próprio perfil e da tela "Ajustar fundo"
-  borderedAvatar: { marginHorizontal: 16, marginVertical: 18 },
-  banner: { width: "100%", aspectRatio: BANNER_RATIO, borderRadius: 10, overflow: "hidden" },
-  tag: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
+  banner: { width: "100%", aspectRatio: BANNER_RATIO, overflow: "hidden" },
+  noBanner: { aspectRatio: undefined, height: 90 },
+  body: { paddingHorizontal: 14, gap: 12 },
+  identity: { alignItems: "center", gap: 4, marginTop: -AVATAR / 2 },
+  name: { marginTop: 8, maxWidth: "90%" },
+  nameBelowBorder: { marginTop: 30 },
+  bio: { fontSize: 13, textAlign: "center", marginTop: 4, lineHeight: 18 },
+  tag: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  tagText: { fontSize: 10, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10 },
   followButton: { borderWidth: 1, borderRadius: 8, paddingVertical: 11, alignItems: "center" },
-  section: { fontSize: 13, fontWeight: "700", marginTop: 4 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  listButton: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14 },
+  section: { fontSize: 14, fontWeight: "700", marginTop: 4 },
+  badges: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 },
   privateBox: { borderWidth: 1, borderRadius: 10, padding: 16, alignItems: "center", gap: 6 },
 });

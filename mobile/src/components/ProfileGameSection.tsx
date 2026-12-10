@@ -44,6 +44,13 @@ export default function ProfileGameSection({ review, showExpertDetails, onOpenGa
       <View style={styles.rating}>
         <StarRating rating={review.rating} size={12} />
         <Text style={{ color: colors.textSecondary, fontSize: 10 }}>{formatDate(review.date)}</Text>
+        {/* curtidas ("útil") da avaliação */}
+        {review.likeCount > 0 && (
+          <View style={styles.likes} accessibilityLabel={`${review.likeCount} curtidas`}>
+            <Ionicons name="thumbs-up-outline" size={11} color={colors.textSecondary} />
+            <Text style={{ color: colors.textSecondary, fontSize: 10 }}>{review.likeCount}</Text>
+          </View>
+        )}
       </View>
       {showExpertDetails && !!review.title && (
         <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700" }}>{review.title}</Text>
@@ -61,4 +68,5 @@ const styles = StyleSheet.create({
   game: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   cover: { width: 40, height: 54, borderRadius: 6, overflow: "hidden" },
   rating: { flexDirection: "row", alignItems: "center", gap: 8 },
+  likes: { flexDirection: "row", alignItems: "center", gap: 3, marginLeft: "auto" },
 });

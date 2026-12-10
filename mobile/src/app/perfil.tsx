@@ -21,6 +21,9 @@ import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
 import AvatarWithBorder from "../components/AvatarWithBorder";
 import StyledName from "../components/StyledName";
+import FeaturedGames from "../components/FeaturedGames";
+import FeaturedPicker from "../components/FeaturedPicker";
+import { listBadge } from "../data/profileLists";
 import { THEMES } from "../data/temas";
 import { BORDERS, NAME_STYLES } from "../data/personalizacao";
 import CroppedImage from "../components/CroppedImage";
@@ -82,6 +85,27 @@ export default function Perfil() {
   const { user, isAdmin, isExpert, refreshMe, logout, updateProfile, changePassword, deleteAccount, setImage, removeImage } =
     useAuth();
   const { myReviews, statuses } = useLibrary();
+  // Jogos em destaque (até 3): edição numa tela própria, salva com PUT /users/me/featured
+  const [featuredOpen, setFeaturedOpen] = useState(false);
+  const [featuredSaving, setFeaturedSaving] = useState(false);
+  const [featuredError, setFeaturedError] = useState<string | null>(null);
+  const saveFeatured = async (gameIds: string[]) => {
+    setFeaturedSaving(true);
+    setFeaturedError(null);
+    try {
+      await api.put("/api/v1/users/me/featured", { game_ids: gameIds });
+      await refreshMe();
+      setFeaturedOpen(false);
+    } catch (e) {
+      setFeaturedError(friendlyError(e));
+    } finally {
+      setFeaturedSaving(false);
+    }
+  };
+  const featuredBadge = (gameId: string) => {
+    const rating = myReviews.find((review) => review.gameId === gameId)?.rating;
+    return rating ? `★ ${rating}` : listBadge(statuses[gameId]);
+  };
   const { slots: badgeSlots } = useBadges();
   const equippedCount = badgeSlots.filter(Boolean).length;
   // ---------- estatísticas ----------
@@ -435,17 +459,27 @@ export default function Perfil() {
           </Text>
         )}
 
-        {/* ATALHO DE NAVEGAÇÃO — especialista vê a própria vitrine (tela /perfil-publico/[id]).
-            O pedido para virar especialista fica mais abaixo, depois dos dados pessoais. */}
-        {isExpert && (
-          <TouchableOpacity
-            onPress={() => router.push(`/perfil-publico/${user.id}`)}
-            style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
-          >
-            <Ionicons name="eye-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
-            <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ver como meus seguidores me veem</Text>
-          </TouchableOpacity>
-        )}
+        {/* ATALHO DE NAVEGAÇÃO — ver o próprio perfil como os outros veem (tela /perfil-publico/[id]).
+            O pedido para virar especialista fica mais abaixo, depois dos dados pessoais. TEXTO EDITÁVEL */}
+        <TouchableOpacity
+          onPress={() => router.push(`/perfil-publico/${user.id}`)}
+          style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
+        >
+          <Ionicons name="eye-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+          <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>
+            {isExpert ? "Ver como meus seguidores me veem" : "Ver como os outros me veem"}
+          </Text>
+        </TouchableOpacity>
+
+        {/* ================= EM DESTAQUE (até 3 jogos no topo do perfil) ================= */}
+        <View style={styles.featured}>
+          <FeaturedGames
+            gameIds={user.featuredGameIds}
+            badgeFor={featuredBadge}
+            onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            onEdit={() => setFeaturedOpen(true)}
+          />
+        </View>
 
         {/* ================= BADGES EQUIPADAS (até 6) ================= */}
         <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline">
@@ -775,6 +809,14 @@ export default function Perfil() {
           isPassword
         />
       </ConfirmModal>
+      <FeaturedPicker
+        visible={featuredOpen}
+        initial={user.featuredGameIds}
+        saving={featuredSaving}
+        error={featuredError}
+        onCancel={() => setFeaturedOpen(false)}
+        onSave={saveFeatured}
+      />
       <ImageAdjustModal
         visible={!!adjust}
         kind={adjust?.kind ?? "avatar"}
@@ -848,6 +890,7 @@ const styles = StyleSheet.create({
   },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, maxWidth: "100%" },
   styledName: { flexShrink: 1, maxWidth: 260 },
+  featured: { marginBottom: 12 },
   badge: {
     flexDirection: "row",
     alignItems: "center",

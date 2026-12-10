@@ -1,7 +1,7 @@
 # Plano de ação: foto, personalização, perfil público e cartão de compartilhamento
 
 Data: 09/12/2026. Branch: `feat/perfil-personalizacao`.
-Status: **decisões tomadas**; falta aprovar a visualização dos jogos em destaque. Nada foi implementado ainda.
+Status: Etapas 0 a 3 implementadas na branch; falta o teste manual das Etapas 2 e 3 e a Etapa 4.
 
 Materiais recebidos (em `Downloads`):
 
@@ -71,7 +71,7 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
   - as cores novas são traduzidas para os nomes que o app já usa: `line` vira `cardBorder`, `textMuted` vira `textSecondary` etc.;
   - um componente de botão novo desenha degradê, borda e sombra conforme o tema.
   - Os temas claros (Claro e Sakura) exigem revisar os textos brancos fixos e a barra de status.
-- **Borda:** aparece em volta da foto no perfil, no perfil público e no feed. Em listas pequenas fica só a foto, para não pesar.
+- **Borda:** aparece em volta da foto no perfil e no perfil público. No feed e em listas pequenas fica só a foto: asas e chifres cobririam o texto.
 - **Nome:** o nome com estilo aparece no perfil e no perfil público. Fontes de terror e de pixel ficam ilegíveis em tamanho pequeno, então não são usadas nas listas.
 - **Loja:** todos os itens (inclusive os marcados como "Conquista" no pacote) são da loja.
   - abas **Temas**, **Bordas**, **Nomes** e **Combos** prontas, com prévia ao vivo;
@@ -101,9 +101,9 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
 - **Tema do dono:** a página do perfil aparece com as cores do tema que o dono escolheu.
 - **Jogos em destaque:** a pessoa escolhe até 3 jogos para ficarem no topo do perfil.
   - Ela escolhe no próprio perfil, entre os jogos da lista dela ou do catálogo.
-  - Backend: tabela `user_featured_games`, com posição, e as rotas `PUT /users/me/featured` e `GET /users/{id}/featured`.
+  - Backend: coluna `featured_game_ids` (JSON, na ordem) em `users`, a rota `PUT /users/me/featured` e o campo `featured_game_ids` no perfil público.
   - Visual (proposta): bloco "Em destaque" logo abaixo do nome, com 3 capas lado a lado no formato da capa do jogo (2:3). Embaixo de cada capa, o nome do jogo e um selo: a nota que o dono deu ou o status da lista (ex.: "Jogando"). Tocar na capa abre o jogo.
-  - Edição (no próprio perfil): botão "Editar" no bloco; casas numeradas 1º, 2º e 3º; casa vazia com "+ Adicionar"; busca nos jogos da lista do dono; "x" para tirar; segurar e arrastar para mudar a ordem. Sem destaques, o bloco não aparece para os outros.
+  - Edição (no próprio perfil): botão "Editar" no bloco; casas numeradas 1º, 2º e 3º; casa vazia com "+ Adicionar"; busca nos jogos da lista do dono; "x" para tirar; setas para mudar a ordem. Sem destaques, o bloco não aparece para os outros.
 - **Listas da pessoa, numa tela à parte:**
   - no perfil, um botão "Ver lista de jogos", com o total de jogos, abre a tela "Jogos de <nome>";
   - nessa tela ficam as abas Jogando, Zerados, Quero jogar e Não gostei, com uma grade de capas, e tocar num jogo abre a página dele;
