@@ -23,7 +23,8 @@ const SECTIONS: { kind: CosmeticKind; title: string; icon: keyof typeof Ionicons
   { kind: "theme", title: "Tema do app", icon: "color-palette-outline" },
   { kind: "border", title: "Borda da foto", icon: "ellipse-outline" },
   { kind: "name", title: "Estilo do nome", icon: "text-outline" },
-  { kind: "combo", title: "Combos", icon: "sparkles-outline" },
+  // Combos fora por enquanto (veja STORE_SECTIONS em src/data/store.ts)
+  // { kind: "combo", title: "Combos", icon: "sparkles-outline" },
 ];
 
 export default function Personalizar() {

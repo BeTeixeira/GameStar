@@ -17,7 +17,9 @@ export const STORE_SECTIONS: { value: StoreSection; label: string; ready: boolea
   { value: "theme", label: "Temas", ready: true },
   { value: "border", label: "Bordas", ready: true },
   { value: "name", label: "Nomes", ready: true },
-  { value: "combo", label: "Combos", ready: true },
+  // Combos fora por enquanto (decisão de 10/12/2026). O código e o catálogo continuam prontos:
+  // para voltar, descomente a linha abaixo e a seção "Combos" em src/app/personalizar.tsx.
+  // { value: "combo", label: "Combos", ready: true },
 ];
 
 export const ALL_CATEGORIES = "Todas";

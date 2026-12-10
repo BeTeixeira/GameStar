@@ -18,7 +18,7 @@ import { BADGES, Badge } from "../data/badges";
 import { ALL_CATEGORIES, BADGE_CATEGORIES, STORE_SECTIONS, StoreSection, TEST_PHASE_FREE } from "../data/store";
 
 // LOJA — rota "/loja" (aba "Loja" da barra de baixo).
-// Abas: Badges, Temas, Bordas, Nomes e Combos.
+// Abas: Badges, Temas, Bordas e Nomes (Combos escondido por enquanto).
 // Na fase de testes tudo pode ser resgatado de graça (ver src/data/store.ts).
 
 export default function Loja() {
