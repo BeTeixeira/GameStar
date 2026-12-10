@@ -64,18 +64,26 @@ function friendlyError(e: any): string {
 
 // Abre a galeria e devolve o arquivo escolhido. Sem o recorte do Android (allowsEditing),
 // que transformaria o GIF em imagem parada: o ajuste é feito na tela "Ajustar foto".
+// legacy: no Android abre o seletor de arquivos do sistema (Galeria, Arquivos, Downloads...)
+// em vez do seletor de fotos novo, que mostra só o Google Fotos e esconde GIFs baixados.
 async function pickImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: false,
     quality: 1,
+    legacy: true,
   });
   return result.canceled ? null : result.assets[0];
 }
 
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
+
+// O seletor de arquivos devolve endereços "content://" sem extensão: o tipo vem do mimeType
 function toLocalFile(asset: ImagePicker.ImagePickerAsset): LocalFile {
-  const ext = asset.uri.split(".").pop()?.toLowerCase() ?? "jpg";
-  const type = asset.mimeType ?? (ext === "jpg" ? "image/jpeg" : `image/${ext}`);
+  const fromName = (asset.fileName ?? asset.uri).split(".").pop()?.toLowerCase() ?? "";
+  const fromMime = asset.mimeType?.split("/")[1]?.toLowerCase() ?? "";
+  const ext = [fromName, fromMime].find((e) => IMAGE_EXTENSIONS.includes(e)) ?? "jpg";
+  const type = asset.mimeType ?? (ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`);
   return { uri: asset.uri, name: asset.fileName ?? `imagem.${ext}`, type };
 }
 
