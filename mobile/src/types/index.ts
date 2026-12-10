@@ -45,6 +45,8 @@ export type AuthUser = {
   notifyRecommendations: boolean;
   privateProfile: boolean;
   hideGameComments: boolean; // só vale com privateProfile
+  hideLibrary: boolean; // só vale com privateProfile: esconde as listas de quem não é amigo
+  featuredGameIds: string[]; // até 3 jogos em destaque, na ordem
   // Conta especialista (company e expertiseArea só existem para ela)
   accountType: AccountType;
   company: string | null;
@@ -73,6 +75,8 @@ export type ApiMe = {
   notify_recommendations: boolean;
   private_profile: boolean;
   hide_game_comments?: boolean; // APIs antigas não mandam
+  hide_library?: boolean;
+  featured_game_ids?: string[];
   account_type: AccountType;
   company: string | null;
   expertise_area: ExpertArea | null;
@@ -100,6 +104,8 @@ export function mapApiMe(u: ApiMe): AuthUser {
     notifyRecommendations: u.notify_recommendations,
     privateProfile: u.private_profile,
     hideGameComments: u.hide_game_comments ?? false,
+    hideLibrary: u.hide_library ?? false,
+    featuredGameIds: u.featured_game_ids ?? [],
     accountType: u.account_type ?? "normal",
     company: u.company,
     expertiseArea: u.expertise_area,
@@ -187,6 +193,8 @@ export type ApiPublicProfile = {
   deactivated_by_role: string | null;
   // true = perfil privado e você não é amigo: bio e comentários escondidos (APIs antigas não mandam)
   content_hidden?: boolean;
+  library_hidden?: boolean; // perfil privado com as listas escondidas (APIs antigas não mandam)
+  featured_game_ids?: string[];
 };
 
 // Item de GET /api/v1/reviews/game/{id}/ratings: só a nota (escala 1–10), sem o autor

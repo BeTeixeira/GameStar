@@ -97,6 +97,13 @@ class User(Base):
     hide_game_comments: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Só vale com private_profile: esconde as listas de jogos (Jogando, Zerados...) de quem
+    # não é amigo
+    hide_library: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    # Até 3 jogos em destaque no perfil, na ordem escolhida (ids em texto); None = nenhum
+    featured_game_ids: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     is_muted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
@@ -137,6 +144,10 @@ class User(Base):
     @property
     def hides_game_comments(self) -> bool:
         return self.hides_profile_content and self.hide_game_comments
+
+    @property
+    def hides_library(self) -> bool:
+        return self.hides_profile_content and self.hide_library
 
     reviews: Mapped[list["Review"]] = relationship(  # noqa: F821
         "Review", back_populates="user", cascade="all, delete-orphan"

@@ -23,6 +23,7 @@ export type ProfileUpdate = Partial<{
   notify_recommendations: boolean;
   private_profile: boolean;
   hide_game_comments: boolean;
+  hide_library: boolean;
   // Enquadramento da foto e do fundo (tela "Ajustar foto"); null volta ao padrão
   avatar_crop: ImageCrop | null;
   banner_crop: ImageCrop | null;

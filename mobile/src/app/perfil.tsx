@@ -118,6 +118,7 @@ export default function Perfil() {
   const [notifyRecommendations, setNotifyRecommendations] = useState(user?.notifyRecommendations ?? false);
   const [privateProfile, setPrivateProfile] = useState(user?.privateProfile ?? false);
   const [hideGameComments, setHideGameComments] = useState(user?.hideGameComments ?? false);
+  const [hideLibrary, setHideLibrary] = useState(user?.hideLibrary ?? false);
   // Conta especialista: empresa e área de atuação
   const [company, setCompany] = useState(user?.company ?? "");
   const [expertiseArea, setExpertiseArea] = useState<ExpertArea | null>(user?.expertiseArea ?? null);
@@ -130,26 +131,29 @@ export default function Perfil() {
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacyMessage, setPrivacyMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const savePrivacy = async (nextPrivate: boolean, nextHide: boolean) => {
-    const previous = { privateProfile, hideGameComments };
-    // a opção dos jogos só vale com o perfil privado: desligar o privado desliga ela também
-    const hide = nextPrivate && nextHide;
-    setPrivateProfile(nextPrivate);
+  const savePrivacy = async (next: { private: boolean; comments: boolean; library: boolean }) => {
+    const previous = { privateProfile, hideGameComments, hideLibrary };
+    // as opções de esconder só valem com o perfil privado: desligar o privado desliga elas também
+    const hide = next.private && next.comments;
+    const hideLists = next.private && next.library;
+    setPrivateProfile(next.private);
     setHideGameComments(hide);
+    setHideLibrary(hideLists);
     setPrivacyMessage(null);
     setSavingPrivacy(true);
     try {
-      await updateProfile({ private_profile: nextPrivate, hide_game_comments: hide });
+      await updateProfile({ private_profile: next.private, hide_game_comments: hide, hide_library: hideLists });
       // TEXTO EDITÁVEL
-      const text = !nextPrivate
+      const text = !next.private
         ? "Seu perfil está público."
-        : hide
-          ? "Perfil privado ativado. Seus comentários nos jogos também estão escondidos."
+        : hide || hideLists
+          ? "Perfil privado ativado, com as opções de esconder escolhidas."
           : "Perfil privado ativado.";
       setPrivacyMessage({ ok: true, text });
     } catch (e) {
       setPrivateProfile(previous.privateProfile);
       setHideGameComments(previous.hideGameComments);
+      setHideLibrary(previous.hideLibrary);
       setPrivacyMessage({ ok: false, text: friendlyError(e) });
     } finally {
       setSavingPrivacy(false);
@@ -259,6 +263,7 @@ export default function Perfil() {
         notify_recommendations: notifyRecommendations,
         private_profile: privateProfile,
         hide_game_comments: privateProfile && hideGameComments,
+        hide_library: privateProfile && hideLibrary,
         // Só conta especialista (a API recusa esses campos para conta normal)
         ...(isExpert ? { company: company.trim() } : {}),
         ...(isExpert && expertiseArea ? { expertise_area: expertiseArea } : {}),
@@ -593,7 +598,7 @@ export default function Perfil() {
             <SwitchRow
               label="Perfil privado"
               value={privateProfile}
-              onChange={(value) => savePrivacy(value, hideGameComments)}
+              onChange={(value) => savePrivacy({ private: value, comments: hideGameComments, library: hideLibrary })}
               disabled={savingPrivacy}
             />
             {/* TEXTO EDITÁVEL */}
@@ -605,13 +610,26 @@ export default function Perfil() {
             <SwitchRow
               label="Esconder também meus comentários nas páginas de jogos"
               value={privateProfile && hideGameComments}
-              onChange={(value) => savePrivacy(true, value)}
+              onChange={(value) => savePrivacy({ private: true, comments: value, library: hideLibrary })}
               disabled={!privateProfile || savingPrivacy}
             />
             {/* TEXTO EDITÁVEL */}
             <Text style={[styles.helper, { color: colors.textSecondary }]}>
               {privateProfile
                 ? "Seus comentários somem dos jogos e do feed para quem não é seu amigo. Sua nota continua contando na média do jogo."
+                : "Ligue o perfil privado para usar esta opção."}
+            </Text>
+            {/* TEXTO EDITÁVEL */}
+            <SwitchRow
+              label="Esconder minhas listas"
+              value={privateProfile && hideLibrary}
+              onChange={(value) => savePrivacy({ private: true, comments: hideGameComments, library: value })}
+              disabled={!privateProfile || savingPrivacy}
+            />
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              {privateProfile
+                ? "Quem não é seu amigo não vê suas listas (Jogando, Zerados, Quero jogar e Não gostei)."
                 : "Ligue o perfil privado para usar esta opção."}
             </Text>
             {privacyMessage && (
