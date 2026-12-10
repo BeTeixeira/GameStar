@@ -19,7 +19,10 @@ import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, ImageCrop } fr
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
-import Avatar from "../components/Avatar";
+import AvatarWithBorder from "../components/AvatarWithBorder";
+import StyledName from "../components/StyledName";
+import { THEMES } from "../data/temas";
+import { BORDERS, NAME_STYLES } from "../data/personalizacao";
 import CroppedImage from "../components/CroppedImage";
 import ImageAdjustModal from "../components/ImageAdjustModal";
 import { BANNER_RATIO } from "../utils/crop";
@@ -359,20 +362,26 @@ export default function Perfil() {
               activeOpacity={0.85}
               disabled={!!uploading}
             >
-              <Avatar avatarUrl={user.avatarUrl} crop={user.avatarCrop} name={shownName} size={84} borderColor={colors.card} />
+              <AvatarWithBorder
+                avatarUrl={user.avatarUrl}
+                crop={user.avatarCrop}
+                name={shownName}
+                size={84}
+                borderId={user.borderId}
+                borderColor={colors.card}
+              />
               <View style={[styles.cameraBadge, { backgroundColor: colors.accent, borderColor: colors.card }]}>
                 {uploading === "avatar" ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.onAccent} />
                 ) : (
-                  <Ionicons name="camera" size={13} color="#FFFFFF" />
+                  <Ionicons name="camera" size={13} color={colors.onAccent} />
                 )}
               </View>
             </TouchableOpacity>
 
             <View style={styles.nameRow}>
-              <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-                {shownName}
-              </Text>
+              {/* Nome com o estilo escolhido na loja (Nomes) */}
+              <StyledName text={shownName} styleId={user.nameStyleId} scale={0.55} style={styles.styledName} />
               {isAdmin && (
                 <View style={[styles.badge, { borderColor: colors.accent }]}>
                   <Ionicons name="shield-checkmark" size={11} color={colors.accent} />
@@ -383,8 +392,8 @@ export default function Perfil() {
             {/* TAG ESPECIALISTA — só aparece para contas especialistas. Texto/ícone editáveis aqui. */}
             {isExpert && (
               <View style={[styles.expertTag, { backgroundColor: colors.accent }]}>
-                <Ionicons name="ribbon-outline" size={12} color="#FFFFFF" />
-                <Text style={styles.expertTagText}>
+                <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+                <Text style={[styles.expertTagText, { color: colors.onAccent }]}>
                   Especialista{user.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
                 </Text>
               </View>
@@ -443,6 +452,32 @@ export default function Perfil() {
             >
               <Ionicons name="color-wand-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
               <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Equipar badges</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push("/loja")}
+              style={[styles.outlineButton, styles.badgeButton, { borderColor: colors.accent }]}
+            >
+              <Ionicons name="bag-handle-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ir para a loja</Text>
+            </TouchableOpacity>
+          </View>
+        </SectionCard>
+
+        {/* ================= PERSONALIZAÇÃO (tema, borda e nome) ================= */}
+        <SectionCard title="Personalização" icon="color-palette-outline">
+          {/* TEXTO EDITÁVEL */}
+          <Text style={[styles.helper, { color: colors.textSecondary }]}>
+            Tema: {THEMES.find((t) => t.id === (user.themeId ?? "uv"))?.name ?? "Ultravioleta"} · Borda:{" "}
+            {BORDERS.find((b) => b.id === user.borderId)?.name ?? "nenhuma"} · Nome:{" "}
+            {NAME_STYLES.find((n) => n.id === (user.nameStyleId ?? "padrao"))?.name ?? "Padrão"}
+          </Text>
+          <View style={styles.badgeButtons}>
+            <TouchableOpacity
+              onPress={() => router.push("/personalizar")}
+              style={[styles.outlineButton, styles.badgeButton, { borderColor: colors.accent }]}
+            >
+              <Ionicons name="color-palette-outline" size={15} color={colors.accent} style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Personalizar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => router.push("/loja")}
@@ -599,9 +634,9 @@ export default function Perfil() {
           style={[styles.primaryButton, { backgroundColor: colors.accent, opacity: saving ? 0.7 : 1 }]}
         >
           {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Text style={{ fontSize: 13, color: "#FFFFFF", fontWeight: "700" }}>Salvar alterações</Text>
+            <Text style={{ fontSize: 13, color: colors.onAccent, fontWeight: "700" }}>Salvar alterações</Text>
           )}
         </TouchableOpacity>
 
@@ -794,7 +829,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, maxWidth: "100%" },
-  name: { fontSize: 18, fontWeight: "700", flexShrink: 1 },
+  styledName: { flexShrink: 1, maxWidth: 260 },
   badge: {
     flexDirection: "row",
     alignItems: "center",

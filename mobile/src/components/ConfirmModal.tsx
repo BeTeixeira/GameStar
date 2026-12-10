@@ -55,7 +55,7 @@ export default function ConfirmModal({
                 },
               ]}
             >
-              <Text style={{ fontSize: 12, color: "#FFFFFF", fontWeight: "600" }}>{confirmLabel}</Text>
+              <Text style={{ fontSize: 12, color: danger ? "#FFFFFF" : colors.onAccent, fontWeight: "600" }}>{confirmLabel}</Text>
             </TouchableOpacity>
           </View>
         </View>

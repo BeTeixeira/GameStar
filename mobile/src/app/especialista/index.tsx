@@ -40,8 +40,8 @@ export default function PainelEspecialista() {
         {/* TEXTO EDITÁVEL — saudação */}
         <Text style={[styles.hello, { color: colors.textPrimary }]}>Olá, {user?.displayName || user?.username}</Text>
         <View style={[styles.tag, { backgroundColor: colors.accent }]}>
-          <Ionicons name="ribbon-outline" size={12} color="#FFFFFF" />
-          <Text style={styles.tagText}>
+          <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+          <Text style={[styles.tagText, { color: colors.onAccent }]}>
             Especialista{user?.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
           </Text>
         </View>

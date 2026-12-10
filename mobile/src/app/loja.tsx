@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import Screen from "../components/Screen";
@@ -10,12 +10,16 @@ import StoreBadgeCard from "../components/StoreBadgeCard";
 import RedeemSheet from "../components/RedeemSheet";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useBadges } from "../context/BadgesContext";
+import { CosmeticKind, useCosmetics } from "../context/CosmeticsContext";
+import { CosmeticItem, cosmeticItems } from "../data/cosmeticItems";
+import StoreCosmeticCard from "../components/StoreCosmeticCard";
+import CosmeticSheet, { useIsEquipped } from "../components/CosmeticSheet";
 import { BADGES, Badge } from "../data/badges";
 import { ALL_CATEGORIES, BADGE_CATEGORIES, STORE_SECTIONS, StoreSection, TEST_PHASE_FREE } from "../data/store";
 
 // LOJA — rota "/loja" (aba "Loja" da barra de baixo).
-// Abas: Badges (pronta), Bordas e Nomes (em desenvolvimento).
-// Na fase de testes toda badge pode ser resgatada de graça (ver src/data/store.ts).
+// Abas: Badges, Temas, Bordas, Nomes e Combos.
+// Na fase de testes tudo pode ser resgatado de graça (ver src/data/store.ts).
 
 export default function Loja() {
   const { colors } = useAppTheme();
@@ -55,7 +59,8 @@ export default function Loja() {
         )}
       </View>
 
-      <View style={styles.sections}>
+      {/* Abas roláveis: são 5 e não cabem lado a lado em tela pequena */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionsScroll} contentContainerStyle={styles.sections}>
         {STORE_SECTIONS.map((item) => {
           const active = item.value === section;
           return (
@@ -69,16 +74,21 @@ export default function Loja() {
                 { backgroundColor: active ? colors.pillActive : colors.card, borderColor: colors.cardBorder },
               ]}
             >
-              <Text style={{ fontSize: 13, fontWeight: "700", color: active ? colors.pillTextActive : colors.textSecondary }}>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{ fontSize: 13, fontWeight: "700", color: active ? colors.pillTextActive : colors.textSecondary }}
+              >
                 {item.label}
               </Text>
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {!sectionInfo?.ready ? (
         <InDevelopment label={sectionInfo?.label ?? ""} />
+      ) : section !== "badges" ? (
+        <CosmeticSection kind={section} />
       ) : (
         <>
           <View style={styles.filters}>
@@ -98,11 +108,11 @@ export default function Loja() {
                 <View>
                   {TEST_PHASE_FREE && (
                     <View style={[styles.banner, { backgroundColor: colors.accent }]}>
-                      <Ionicons name="gift" size={34} color="#FFFFFF" />
+                      <Ionicons name="gift" size={34} color={colors.onAccent} />
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.bannerKicker}>FASE DE TESTES</Text>
-                        <Text style={styles.bannerTitle}>Todas as badges grátis</Text>
-                        <Text style={styles.bannerText}>Resgate quantas quiser e equipe até 6 no seu perfil.</Text>
+                        <Text style={[styles.bannerKicker, { color: colors.onAccent }]}>FASE DE TESTES</Text>
+                        <Text style={[styles.bannerTitle, { color: colors.onAccent }]}>Todas as badges grátis</Text>
+                        <Text style={[styles.bannerText, { color: colors.onAccent }]}>Resgate quantas quiser e equipe até 6 no seu perfil.</Text>
                       </View>
                     </View>
                   )}
@@ -153,6 +163,59 @@ export default function Loja() {
   );
 }
 
+// Temas, Bordas, Nomes ou Combos: grade com prévia ao vivo
+function CosmeticSection({ kind }: { kind: CosmeticKind }) {
+  const { colors } = useAppTheme();
+  const { loaded, error, refresh, isOwned } = useCosmetics();
+  const isEquipped = useIsEquipped();
+  const [open, setOpen] = useState<CosmeticItem | null>(null);
+  const items = useMemo(() => cosmeticItems(kind), [kind]);
+  const cells: (CosmeticItem | null)[] = items.length % 2 === 1 ? [...items, null] : items;
+  const ownedCount = items.filter((item) => isOwned(item.kind, item.id, item.tier)).length;
+
+  if (!loaded) return <ActivityIndicator color={colors.accent} style={{ marginTop: 32, flex: 1 }} />;
+
+  return (
+    <>
+      <FlatList
+        style={{ flex: 1 }}
+        data={cells}
+        keyExtractor={(item, index) => item?.id ?? `empty-${index}`}
+        numColumns={2}
+        columnWrapperStyle={styles.column}
+        contentContainerStyle={[styles.grid, { paddingTop: 12 }]}
+        ListHeaderComponent={
+          <View>
+            {error && (
+              <TouchableOpacity onPress={refresh} style={styles.errorRow}>
+                <Ionicons name="refresh" size={14} color={colors.danger} />
+                <Text style={{ fontSize: 12, color: colors.danger }}>{error} Toque para tentar de novo.</Text>
+              </TouchableOpacity>
+            )}
+            {/* TEXTO EDITÁVEL */}
+            <Text style={[styles.count, { color: colors.textSecondary }]}>
+              {items.length} itens · {ownedCount} seus · toque para ver a prévia
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) =>
+          item ? (
+            <StoreCosmeticCard
+              item={item}
+              owned={isOwned(item.kind, item.id, item.tier)}
+              equipped={isEquipped(item)}
+              onPress={() => setOpen(item)}
+            />
+          ) : (
+            <View style={{ flex: 1 }} />
+          )
+        }
+      />
+      <CosmeticSheet item={open} onClose={() => setOpen(null)} />
+    </>
+  );
+}
+
 function InDevelopment({ label }: { label: string }) {
   const { colors } = useAppTheme();
   return (
@@ -172,6 +235,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12 },
   title: { fontSize: 26, fontWeight: "800" },
   phase: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
+  sectionsScroll: { flexGrow: 0, flexShrink: 0 },
   sections: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 14 },
   sectionTab: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
   filters: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },

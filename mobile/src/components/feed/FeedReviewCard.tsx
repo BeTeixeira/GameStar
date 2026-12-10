@@ -65,9 +65,9 @@ export default function FeedReviewCard({
               </Text>
               {r.isExpert && (
                 <View style={[styles.tag, { backgroundColor: colors.accent }]}>
-                  <Ionicons name="ribbon-outline" size={10} color="#FFFFFF" />
+                  <Ionicons name="ribbon-outline" size={10} color={colors.onAccent} />
                   {/* TEXTO EDITÁVEL */}
-                  <Text style={styles.tagText} maxFontSizeMultiplier={1.3}>
+                  <Text style={[styles.tagText, { color: colors.onAccent }]} maxFontSizeMultiplier={1.3}>
                     Especialista{r.expertiseArea ? ` · ${EXPERT_AREA_LABELS[r.expertiseArea]}` : ""}
                   </Text>
                 </View>

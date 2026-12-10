@@ -158,17 +158,17 @@ export default function CategoriesScreen() {
                       : { backgroundColor: colors.card, borderColor: colors.accent },
                   ]}
                 >
-                  {picked !== null && picked.length === 0 && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                  {picked !== null && picked.length === 0 && <Ionicons name="checkmark" size={14} color={colors.onAccent} />}
                   <Text
                     maxFontSizeMultiplier={1.3}
-                    style={[styles.allText, { color: picked !== null && picked.length === 0 ? "#FFFFFF" : colors.accent }]}
+                    style={[styles.allText, { color: picked !== null && picked.length === 0 ? colors.onAccent : colors.accent }]}
                   >
                     {/* TEXTO EDITÁVEL */}
                     Todos os jogos de {open}
                   </Text>
                   <Text
                     maxFontSizeMultiplier={1.3}
-                    style={{ fontSize: 12, color: picked !== null && picked.length === 0 ? "#FFFFFF" : colors.accent }}
+                    style={{ fontSize: 12, color: picked !== null && picked.length === 0 ? colors.onAccent : colors.accent }}
                   >
                     {counts.byCategory.get(open) ?? 0}
                   </Text>
@@ -248,8 +248,8 @@ export default function CategoriesScreen() {
             style={[styles.barButton, { backgroundColor: colors.accent, borderColor: colors.accent }]}
             accessibilityRole="button"
           >
-            <Ionicons name="search" size={14} color="#FFFFFF" />
-            <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF", paddingVertical: 1 }}>
+            <Ionicons name="search" size={14} color={colors.onAccent} />
+            <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 13, fontWeight: "700", color: colors.onAccent, paddingVertical: 1 }}>
               Buscar
             </Text>
           </TouchableOpacity>

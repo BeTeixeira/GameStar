@@ -170,9 +170,9 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
             style={[styles.button, { backgroundColor: colors.accent, opacity: image ? 1 : 0.6 }]}
           >
             {saving ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.onAccent} />
             ) : (
-              <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}>Salvar</Text>
+              <Text style={{ color: colors.onAccent, fontSize: 13, fontWeight: "700" }}>Salvar</Text>
             )}
           </TouchableOpacity>
         </View>

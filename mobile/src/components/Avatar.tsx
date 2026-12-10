@@ -33,7 +33,7 @@ export default function Avatar({ avatarUrl, name, size, borderColor, crop = null
       {uri ? (
         <CroppedImage uri={uri} crop={crop} />
       ) : (
-        <Text style={[styles.initials, { fontSize: size * 0.36 }]}>{name.slice(0, 2).toUpperCase()}</Text>
+        <Text style={[styles.initials, { color: colors.onAccent }, { fontSize: size * 0.36 }]}>{name.slice(0, 2).toUpperCase()}</Text>
       )}
     </View>
   );

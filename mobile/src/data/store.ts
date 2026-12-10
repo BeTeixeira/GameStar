@@ -9,13 +9,15 @@ import { BADGES } from "./badges";
 // passar a cobrar (o backend também precisará validar o saldo).
 export const TEST_PHASE_FREE = true;
 
-export type StoreSection = "badges" | "borders" | "names";
+export type StoreSection = "badges" | "theme" | "border" | "name" | "combo";
 
-// Abas da loja. "ready: false" mostra o aviso "Em desenvolvimento".
+// Abas da loja (TEXTO EDITÁVEL). "ready: false" mostra o aviso "Em desenvolvimento".
 export const STORE_SECTIONS: { value: StoreSection; label: string; ready: boolean }[] = [
   { value: "badges", label: "Badges", ready: true },
-  { value: "borders", label: "Bordas", ready: false },
-  { value: "names", label: "Nomes", ready: false },
+  { value: "theme", label: "Temas", ready: true },
+  { value: "border", label: "Bordas", ready: true },
+  { value: "name", label: "Nomes", ready: true },
+  { value: "combo", label: "Combos", ready: true },
 ];
 
 export const ALL_CATEGORIES = "Todas";

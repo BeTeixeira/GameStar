@@ -36,6 +36,10 @@ export type AuthUser = {
   bannerUrl: string | null;
   avatarCrop: ImageCrop | null; // enquadramento escolhido em "Ajustar foto" (null = centralizada)
   bannerCrop: ImageCrop | null;
+  // Personalização equipada (null = padrão do app): ids de src/data/temas.ts e personalizacao.ts
+  themeId: string | null;
+  borderId: string | null;
+  nameStyleId: string | null;
   notifyFriendRequests: boolean;
   notifyComments: boolean;
   notifyRecommendations: boolean;
@@ -61,6 +65,9 @@ export type ApiMe = {
   banner_url: string | null;
   avatar_crop?: ImageCrop | null; // APIs antigas não mandam
   banner_crop?: ImageCrop | null;
+  theme_id?: string | null; // personalização equipada (APIs antigas não mandam)
+  border_id?: string | null;
+  name_style_id?: string | null;
   notify_friend_requests: boolean;
   notify_comments: boolean;
   notify_recommendations: boolean;
@@ -85,6 +92,9 @@ export function mapApiMe(u: ApiMe): AuthUser {
     bannerUrl: u.banner_url,
     avatarCrop: u.avatar_crop ?? null,
     bannerCrop: u.banner_crop ?? null,
+    themeId: u.theme_id ?? null,
+    borderId: u.border_id ?? null,
+    nameStyleId: u.name_style_id ?? null,
     notifyFriendRequests: u.notify_friend_requests,
     notifyComments: u.notify_comments,
     notifyRecommendations: u.notify_recommendations,
@@ -163,6 +173,9 @@ export type ApiPublicProfile = {
   banner_url?: string | null; // fundo do perfil (APIs antigas não mandam)
   avatar_crop?: ImageCrop | null; // enquadramentos (APIs antigas não mandam)
   banner_crop?: ImageCrop | null;
+  theme_id?: string | null; // personalização equipada (APIs antigas não mandam)
+  border_id?: string | null;
+  name_style_id?: string | null;
   bio: string | null;
   account_type: AccountType;
   expertise_area: ExpertArea | null;

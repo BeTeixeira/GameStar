@@ -56,3 +56,28 @@ export async function saveCatalogLayout(layout: CatalogLayout): Promise<void> {
     // sem armazenamento: a escolha vale só enquanto o app estiver aberto
   }
 }
+
+// Tema equipado: a conta é quem manda; a cópia aqui só evita o app abrir com as cores erradas
+const THEME_KEY = "gamestar.theme";
+
+export async function loadThemeId(): Promise<string | null> {
+  try {
+    return Platform.OS === "web"
+      ? (globalThis.localStorage?.getItem(THEME_KEY) ?? null)
+      : await SecureStore.getItemAsync(THEME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveThemeId(id: string | null): Promise<void> {
+  try {
+    if (Platform.OS === "web") {
+      if (id) globalThis.localStorage?.setItem(THEME_KEY, id);
+      else globalThis.localStorage?.removeItem(THEME_KEY);
+    } else if (id) await SecureStore.setItemAsync(THEME_KEY, id);
+    else await SecureStore.deleteItemAsync(THEME_KEY);
+  } catch {
+    // sem armazenamento: o tema volta a ser lido da conta ao abrir o app
+  }
+}

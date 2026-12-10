@@ -154,9 +154,9 @@ export default function NovaAnalise() {
 
         <TouchableOpacity onPress={submit} disabled={submitting} style={[styles.button, { backgroundColor: colors.accent }]}>
           {submitting ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={colors.onAccent} size="small" />
           ) : (
-            <Text style={styles.buttonText}>{isEdit ? "Salvar" : "Publicar análise"}</Text>
+            <Text style={[styles.buttonText, { color: colors.onAccent }]}>{isEdit ? "Salvar" : "Publicar análise"}</Text>
           )}
         </TouchableOpacity>
         {isEdit && (

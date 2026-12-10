@@ -214,9 +214,9 @@ export default function AdminGameForm() {
                     accessibilityLabel="Importar da Steam"
                   >
                     {importing ? (
-                      <ActivityIndicator color="#FFFFFF" />
+                      <ActivityIndicator color={colors.onAccent} />
                     ) : (
-                      <Ionicons name="download-outline" size={20} color="#FFFFFF" />
+                      <Ionicons name="download-outline" size={20} color={colors.onAccent} />
                     )}
                   </TouchableOpacity>
                 </View>
@@ -319,9 +319,9 @@ export default function AdminGameForm() {
               style={[styles.saveButton, { backgroundColor: colors.accent }]}
             >
               {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onAccent} />
               ) : (
-                <Text style={styles.saveText}>{isEdit ? "Salvar alterações" : "Cadastrar jogo"}</Text>
+                <Text style={[styles.saveText, { color: colors.onAccent }]}>{isEdit ? "Salvar alterações" : "Cadastrar jogo"}</Text>
               )}
             </TouchableOpacity>
           </>

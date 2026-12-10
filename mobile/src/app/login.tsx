@@ -114,9 +114,9 @@ export default function Login() {
           style={[styles.button, { backgroundColor: colors.accent, opacity: loading ? 0.7 : 1 }]}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Text style={styles.buttonText}>{isCadastro ? "Criar conta" : "Entrar"}</Text>
+            <Text style={[styles.buttonText, { color: colors.onAccent }]}>{isCadastro ? "Criar conta" : "Entrar"}</Text>
           )}
         </TouchableOpacity>
 

@@ -125,9 +125,9 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
             accessibilityRole="button"
             accessibilityLabel="Escolher categoria"
           >
-            <Ionicons name="grid-outline" size={14} color="#FFFFFF" />
+            <Ionicons name="grid-outline" size={14} color={colors.onAccent} />
             {/* TEXTO EDITÁVEL */}
-            <Text maxFontSizeMultiplier={1.3} style={styles.categoriesText}>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.categoriesText, { color: colors.onAccent }]}>
               Categorias
             </Text>
           </TouchableOpacity>

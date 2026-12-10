@@ -51,7 +51,7 @@ export default function AnalisesEspecialista() {
             style={[styles.add, { backgroundColor: colors.accent }]}
             hitSlop={8}
           >
-            <Ionicons name="add" size={18} color="#FFFFFF" />
+            <Ionicons name="add" size={18} color={colors.onAccent} />
           </TouchableOpacity>
         </View>
         <FilterPills<Sort> options={SORTS} selected={sort} onSelect={setSort} />

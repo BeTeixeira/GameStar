@@ -10,6 +10,7 @@ import { LibraryProvider } from "../context/LibraryContext";
 import { FollowProvider } from "../context/FollowContext";
 import { NotificationsProvider } from "../context/NotificationsContext";
 import { BadgesProvider } from "../context/BadgesContext";
+import { CosmeticsProvider } from "../context/CosmeticsContext";
 import SessionScreen from "../components/SessionScreen";
 import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
 import { useEffect } from "react";
@@ -27,15 +28,20 @@ initMonitoring();
 // app mostra a tela "login". As telas de admin (src/app/admin/) só abrem
 // para contas com role "admin"; as do especialista (src/app/especialista/) só para contas especialistas.
 function RootStack() {
-  const { colors } = useAppTheme();
+  const { colors, theme, setThemeId } = useAppTheme();
   const { user, session, isAdmin, isExpert, canModerate } = useAuth();
 
   useEffect(() => identifyUser(user?.id ?? null), [user?.id]);
+  // Tema do app = o que a pessoa equipou na conta (sem login, fica o último usado no aparelho)
+  const themeId = user?.themeId;
+  useEffect(() => {
+    if (user) setThemeId(themeId ?? null);
+  }, [user, themeId, setThemeId]);
 
   return (
     <>
-      {/* Tema único escuro: texto da barra de status sempre claro */}
-      <StatusBar style="light" />
+      {/* Barra de status: texto escuro nos temas claros (Claro, Sakura) */}
+      <StatusBar style={theme.light ? "dark" : "light"} />
       {/* Esconde a barra de navegação do Android; ela volta ao deslizar de baixo para cima */}
       <NavigationBar hidden />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
@@ -48,6 +54,7 @@ function RootStack() {
           <Stack.Screen name="perfil" />
           <Stack.Screen name="badges" />
           <Stack.Screen name="loja" />
+          <Stack.Screen name="personalizar" />
           <Stack.Screen name="jogo/[id]" />
           <Stack.Screen name="perfil-publico/[id]" />
           <Stack.Screen name="pedir-especialista" />
@@ -102,7 +109,9 @@ function RootLayout() {
                 <LibraryProvider>
                   <FollowProvider>
                     <BadgesProvider>
-                      <RootStack />
+                      <CosmeticsProvider>
+                        <RootStack />
+                      </CosmeticsProvider>
                     </BadgesProvider>
                   </FollowProvider>
                 </LibraryProvider>

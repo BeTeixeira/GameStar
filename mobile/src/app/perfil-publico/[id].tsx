@@ -4,8 +4,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Screen from "../../components/Screen";
 import BackBar from "../../components/BackBar";
-import Avatar from "../../components/Avatar";
 import CroppedImage from "../../components/CroppedImage";
+import AvatarWithBorder from "../../components/AvatarWithBorder";
+import StyledName from "../../components/StyledName";
 import { BANNER_RATIO } from "../../utils/crop";
 import StatTile from "../../components/StatTile";
 import ProfileGameSection from "../../components/ProfileGameSection";
@@ -105,13 +106,21 @@ export default function PerfilPublico() {
             </View>
           )}
           <View style={styles.identity}>
-            <Avatar avatarUrl={profile.avatar_url} crop={profile.avatar_crop} name={name} size={64} />
+            {/* Foto com a borda do dono (a borda passa por fora: margem para não cobrir o nome) */}
+            <AvatarWithBorder
+              avatarUrl={profile.avatar_url}
+              crop={profile.avatar_crop}
+              name={name}
+              size={64}
+              borderId={profile.border_id}
+              style={profile.border_id ? styles.borderedAvatar : undefined}
+            />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>{name}</Text>
+              <StyledName text={name} styleId={profile.name_style_id} scale={0.45} />
               {isExpert && (
                 <View style={[styles.tag, { backgroundColor: colors.accent }]}>
-                  <Ionicons name="ribbon-outline" size={12} color="#FFFFFF" />
-                  <Text style={styles.tagText}>
+                  <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+                  <Text style={[styles.tagText, { color: colors.onAccent }]}>
                     Especialista{profile.expertise_area ? ` · ${EXPERT_AREA_LABELS[profile.expertise_area]}` : ""}
                   </Text>
                 </View>
@@ -150,7 +159,7 @@ export default function PerfilPublico() {
                 { backgroundColor: isFollowing(profile.id) ? "transparent" : colors.accent, borderColor: colors.accent },
               ]}
             >
-              <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "700" }}>
+              <Text style={{ color: colors.onAccent, fontSize: 13, fontWeight: "700" }}>
                 {isFollowing(profile.id) ? "Seguindo" : "Seguir"}
               </Text>
             </TouchableOpacity>
@@ -197,6 +206,7 @@ const styles = StyleSheet.create({
   content: { padding: 14, gap: 12 },
   identity: { flexDirection: "row", alignItems: "center", gap: 12 },
   // BANNER_RATIO (3:2), a mesma proporção do fundo no próprio perfil e da tela "Ajustar fundo"
+  borderedAvatar: { marginHorizontal: 16, marginVertical: 18 },
   banner: { width: "100%", aspectRatio: BANNER_RATIO, borderRadius: 10, overflow: "hidden" },
   tag: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },

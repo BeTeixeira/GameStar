@@ -107,7 +107,7 @@ export default function CommentCard({
               ]}
             >
               <Text
-                style={{ fontSize: 11, fontWeight: "600", color: following ? "#FFFFFF" : colors.accent }}
+                style={{ fontSize: 11, fontWeight: "600", color: following ? colors.onAccent : colors.accent }}
                 maxFontSizeMultiplier={1.3}
               >
                 {following ? "Seguindo" : "Seguir"}

@@ -206,9 +206,9 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
                   style={[styles.primary, { backgroundColor: colors.accent, opacity: canPublish ? 1 : 0.45 }]}
                 >
                   {saving ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={colors.onAccent} />
                   ) : (
-                    <Text style={styles.primaryText}>{existing ? "Salvar" : "Publicar"}</Text>
+                    <Text style={[styles.primaryText, { color: colors.onAccent }]}>{existing ? "Salvar" : "Publicar"}</Text>
                   )}
                 </TouchableOpacity>
               </View>
