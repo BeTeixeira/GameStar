@@ -138,12 +138,9 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
     </View>
   );
 
-  // TEXTO EDITÁVEL — convite para o app, dentro da própria imagem
+  // TEXTO EDITÁVEL
   const footer = (
-    <T style={{ color: "#FFFFFFD9", fontSize: 12 * u, textAlign: "center", lineHeight: 16 * u }}>
-      Quer ver mais avaliações deste e de outros jogos?{"\n"}
-      <T style={{ fontWeight: "800", color: gradient.accent }}>Vem pro GameStar!</T>
-    </T>
+    <T style={{ color: "#FFFFFFD9", fontSize: 13 * u, textAlign: "center" }}>Descubra e avalie jogos no GameStar</T>
   );
 
   const coverImage = data.cover ? (
