@@ -38,8 +38,8 @@ export function cardLayout(format: ShareFormat) {
   return { width, height, unit: width / 360 }; // unit: medidas desenhadas para 360 de largura
 }
 
-// Limite do trecho da análise; passou disso, corta na palavra e põe "[...]".
-const BODY_LIMIT: Record<ShareFormat, number> = { story: 170, feed: 150 };
+// Limite do trecho da análise; passou disso, corta na palavra e termina com reticências.
+const BODY_LIMIT: Record<ShareFormat, number> = { story: 140, feed: 140 };
 
 // Áreas seguras: o Instagram cobre o topo e a parte de baixo do story com botões e a legenda
 // (≈13% e ≈19% da altura), e no feed pode recortar a imagem em quadrado. Tudo o que importa
@@ -52,7 +52,7 @@ function excerpt(text: string, limit: number) {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= limit) return clean;
   const cut = clean.slice(0, limit);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), limit - 20)).trim()} [...]`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), limit - 20)).trim().replace(/[.,;:!?]+$/, "")}...`;
 }
 
 // CARTÃO DE COMPARTILHAR UMA AVALIAÇÃO — vira imagem (react-native-view-shot) e vai para o "Compartilhar".
@@ -103,7 +103,7 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
   const quote = (
     <View style={[styles.quote, { padding: 14 * u, borderRadius: 14 * u, gap: 10 * u }]}>
       {!!data.body && (
-        <T style={{ color: "#FFFFFF", fontSize: (story ? 13.5 : 12.5) * u, lineHeight: (story ? 19 : 17.5) * u }} numberOfLines={5}>
+        <T style={{ color: "#FFFFFF", fontSize: (story ? 13.5 : 12.5) * u, lineHeight: (story ? 19 : 17.5) * u }} numberOfLines={4}>
           “{excerpt(data.body, BODY_LIMIT[format])}”
         </T>
       )}
@@ -154,11 +154,6 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
       {story ? (
         <>
           <LinearGradient colors={[c0, c1, c2]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-          {/* fundo: a capa bem apagada, só para dar clima */}
-          <View style={[styles.storyBackdrop, { height: height * 0.55 }]}>
-            {data.cover && <Image source={{ uri: data.cover }} style={[StyleSheet.absoluteFill, { opacity: 0.22 }]} resizeMode="cover" />}
-            <LinearGradient colors={[`${c0}00`, c0]} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
-          </View>
           {/* de cima para baixo, dentro das margens que o Instagram cobre com botões */}
           <View
             style={{
@@ -166,12 +161,12 @@ const ShareCard = forwardRef<View, Props>(function ShareCard({ data, author, for
               paddingHorizontal: 24 * u,
               paddingTop: height * STORY_SAFE.top,
               paddingBottom: height * STORY_SAFE.bottom,
-              gap: 10 * u,
+              gap: 8 * u,
             }}
           >
             <View style={{ alignSelf: "flex-start" }}>{logo}</View>
-            {/* capa do jogo menor, com recuo em cima, quase quadrada */}
-            <View style={[styles.storyCover, { width: 240 * u, height: 160 * u, borderRadius: 16 * u, marginTop: 6 * u }]}>
+            {/* capa do jogo em retângulo, com recuo em cima e sem moldura */}
+            <View style={[styles.storyCover, { width: 312 * u, height: 190 * u, borderRadius: 16 * u, marginTop: 6 * u }]}>
               {coverImage}
             </View>
             <T style={{ color: "#FFFFFF", fontSize: 20 * u, fontWeight: "800", lineHeight: 25 * u, marginTop: 4 * u }} numberOfLines={2}>
@@ -223,13 +218,10 @@ function T(props: React.ComponentProps<typeof Text>) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
-  storyBackdrop: { position: "absolute", top: 0, left: 0, right: 0 },
   storyCover: {
     alignSelf: "center",
     overflow: "hidden",
     backgroundColor: "#FFFFFF14",
-    borderWidth: 1,
-    borderColor: "#FFFFFF26",
     alignItems: "center",
     justifyContent: "center",
   },

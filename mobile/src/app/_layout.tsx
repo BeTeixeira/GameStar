@@ -14,7 +14,9 @@ import { CosmeticsProvider } from "../context/CosmeticsContext";
 import { ShareReviewProvider } from "../context/ShareReviewContext";
 import SessionScreen from "../components/SessionScreen";
 import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import * as Font from "expo-font";
+import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
 initMonitoring();
@@ -99,7 +101,35 @@ function RootStack() {
   );
 }
 
+// Carrega a fonte dos ícones uma vez só, antes de montar as telas, tentando de novo se falhar.
+// No Expo Go cada ícone tentava baixar a fonte ao mesmo tempo e, quando o download falhava,
+// todos os ícones (estrelas inclusive) ficavam em branco. No APK a fonte já vem dentro do app.
+function useIconFont() {
+  const [ready, setReady] = useState(() => Font.isLoaded("ionicons"));
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    (async () => {
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        try {
+          await Font.loadAsync(Ionicons.font);
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+        }
+      }
+      if (!cancelled) setReady(true); // mesmo sem a fonte, abre o app em vez de travar
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+  return ready;
+}
+
 function RootLayout() {
+  const iconsReady = useIconFont();
+  if (!iconsReady) return <View style={styles.gestureRoot} />;
   // GestureHandlerRootView: pinça e arrasto (ajuste da foto) precisam dele na raiz do app
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
