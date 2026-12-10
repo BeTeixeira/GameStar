@@ -14,3 +14,4 @@ aiosqlite>=0.20.0
 aioodbc>=0.5.0
 pyodbc>=5.0.0
 sentry-sdk[fastapi]>=2.0.0
+imageio-ffmpeg==0.8.2  # ffmpeg embutido: vídeo curto vira foto animada
