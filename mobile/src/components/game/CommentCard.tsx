@@ -33,6 +33,7 @@ type Props = {
   onToggleFollow?: () => void;
   onToggleLike: () => void;
   onMenu: () => void;
+  onShare?: () => void; // só nas avaliações da própria pessoa: abre o cartão de compartilhar
 };
 
 export default function CommentCard({
@@ -48,6 +49,7 @@ export default function CommentCard({
   onToggleFollow,
   onToggleLike,
   onMenu,
+  onShare,
 }: Props) {
   const { colors } = useAppTheme();
   const [revealed, setRevealed] = useState(revealByDefault);
@@ -193,6 +195,11 @@ export default function CommentCard({
             {review.likeCount > 0 ? review.likeCount : isMine ? "" : "Útil"}
           </Text>
         </TouchableOpacity>
+        {onShare && (
+          <TouchableOpacity onPress={onShare} hitSlop={12} accessibilityLabel="Compartilhar sua avaliação">
+            <Ionicons name="share-social-outline" size={18} color={colors.accent} />
+          </TouchableOpacity>
+        )}
         {hasMenu && (
           <TouchableOpacity onPress={onMenu} hitSlop={12} style={styles.menu} accessibilityLabel="Mais opções do comentário">
             <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />

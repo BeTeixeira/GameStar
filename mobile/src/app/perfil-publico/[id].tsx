@@ -19,6 +19,7 @@ import FeaturedGames from "../../components/FeaturedGames";
 import { listBadge } from "../../data/profileLists";
 import { useAuth } from "../../context/AuthContext";
 import { useFollow } from "../../context/FollowContext";
+import { useShareReview } from "../../context/ShareReviewContext";
 import { ApiError, api, mediaUrl } from "../../services/api";
 import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, LibraryStatus, Review, mapApiReview } from "../../types";
 import { confirmAction } from "../../utils/confirm";
@@ -46,6 +47,7 @@ export default function PerfilPublico() {
 
 function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | null) => void }) {
   const { colors } = useAppTheme();
+  const { shareReview } = useShareReview();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user: me, isModerator, canModerate } = useAuth();
@@ -255,6 +257,11 @@ function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | 
                   showExpertDetails={isExpert}
                   onOpenGame={() => router.push(`/jogo/${r.gameId}`)}
                   onDelete={canDeleteReviews && !isMe ? () => deleteReview(r) : undefined}
+                  onShare={
+                    isMe
+                      ? () => shareReview({ gameTitle: r.gameTitle ?? "", cover: mediaUrl(r.gameCover), rating: r.rating, body: r.body })
+                      : undefined
+                  }
                 />
               ))
             )}

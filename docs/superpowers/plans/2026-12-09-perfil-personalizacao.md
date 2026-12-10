@@ -1,7 +1,7 @@
 # Plano de ação: foto, personalização, perfil público e cartão de compartilhamento
 
 Data: 09/12/2026. Branch: `feat/perfil-personalizacao`.
-Status: Etapas 0 a 3 implementadas na branch; falta o teste manual das Etapas 2 e 3 e a Etapa 4.
+Status: Etapas 0 a 4 implementadas na branch; falta o teste manual das Etapas 2, 3 e 4.
 
 Materiais recebidos (em `Downloads`):
 
@@ -127,7 +127,8 @@ As fontes (`@expo-google-fonts/*`) não são nativas: entram por EAS Update e ca
   - **Story** (1080×1920): capa grande no topo; para Instagram e WhatsApp Status;
   - **Feed** (1080×1350): capa à esquerda e nota ao lado.
 - A pessoa escolhe o formato numa prévia, e o app gera a imagem e abre o "Compartilhar" do Android.
-- As cores do cartão seguem o tema de quem compartilha, com o roxo do GameStar como padrão.
+- As cores do cartão vêm de 6 degradês (`src/data/shareGradients.ts`), sorteados a cada cartão; "Trocar cores" passa para o próximo.
+- Ao publicar uma avaliação, aparece "Avaliação publicada!" com o botão Compartilhar. Cada avaliação da própria pessoa tem um ícone de compartilhar (página do jogo, "Ver como os outros me veem" e a lista de análises do especialista).
 - Só aparece nas análises da própria pessoa.
 - **Formato link** (1200×630): é a imagem que aparece quando alguém cola um link no WhatsApp ou no Discord. Ele precisa de uma página na web com o endereço da análise, então fica para depois (veja a pergunta 5).
 - **Backend:** nada novo nos formatos story e feed.

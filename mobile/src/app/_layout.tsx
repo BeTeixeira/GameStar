@@ -11,6 +11,7 @@ import { FollowProvider } from "../context/FollowContext";
 import { NotificationsProvider } from "../context/NotificationsContext";
 import { BadgesProvider } from "../context/BadgesContext";
 import { CosmeticsProvider } from "../context/CosmeticsContext";
+import { ShareReviewProvider } from "../context/ShareReviewContext";
 import SessionScreen from "../components/SessionScreen";
 import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
 import { useEffect } from "react";
@@ -111,7 +112,9 @@ function RootLayout() {
                   <FollowProvider>
                     <BadgesProvider>
                       <CosmeticsProvider>
-                        <RootStack />
+                        <ShareReviewProvider>
+                          <RootStack />
+                        </ShareReviewProvider>
                       </CosmeticsProvider>
                     </BadgesProvider>
                   </FollowProvider>

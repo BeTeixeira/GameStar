@@ -13,10 +13,11 @@ type Props = {
   showExpertDetails: boolean; // título, prós e contras (análise de especialista)
   onOpenGame: () => void;
   onDelete?: () => void; // lixeira de moderação
+  onShare?: () => void; // só nas avaliações da própria pessoa: abre o cartão de compartilhar
 };
 
 // SEÇÃO DE UM JOGO NO PERFIL — capa, título (abre o jogo) e o comentário da pessoa.
-export default function ProfileGameSection({ review, showExpertDetails, onOpenGame, onDelete }: Props) {
+export default function ProfileGameSection({ review, showExpertDetails, onOpenGame, onDelete, onShare }: Props) {
   const { colors } = useAppTheme();
   const cover = mediaUrl(review.gameCover);
 
@@ -33,6 +34,11 @@ export default function ProfileGameSection({ review, showExpertDetails, onOpenGa
             {review.gameTitle ?? "Jogo"}
           </Text>
         </TouchableOpacity>
+        {onShare && (
+          <TouchableOpacity onPress={onShare} hitSlop={12} accessibilityLabel="Compartilhar sua avaliação">
+            <Ionicons name="share-social-outline" size={18} color={colors.accent} />
+          </TouchableOpacity>
+        )}
         {onDelete && (
           <TouchableOpacity onPress={onDelete} hitSlop={8}>
             <Ionicons name="trash-outline" size={18} color={colors.danger} />

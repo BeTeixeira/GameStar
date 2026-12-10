@@ -10,6 +10,7 @@ import StarRating from "../../components/StarRating";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useGames } from "../../context/GamesContext";
 import { useLibrary } from "../../context/LibraryContext";
+import { useShareReview } from "../../context/ShareReviewContext";
 import { formatDate } from "../../utils/confirm";
 
 // ANÁLISES — substitui "Minha lista" para o especialista (rota "/especialista/analises").
@@ -25,6 +26,7 @@ const SORTS: { value: Sort; label: string }[] = [
 
 export default function AnalisesEspecialista() {
   const { colors } = useAppTheme();
+  const { shareReview } = useShareReview();
   const router = useRouter();
   const { games } = useGames();
   const { myReviews } = useLibrary();
@@ -85,6 +87,15 @@ export default function AnalisesEspecialista() {
                     </Text>
                     <StarRating rating={item.rating} />
                   </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      shareReview({ gameTitle: game?.title ?? "", cover: game?.image?.uri ?? null, rating: item.rating, body: item.body })
+                    }
+                    hitSlop={10}
+                    accessibilityLabel="Compartilhar esta análise"
+                  >
+                    <Ionicons name="share-social-outline" size={18} color={colors.accent} />
+                  </TouchableOpacity>
                   <Ionicons name="create-outline" size={16} color={colors.textSecondary} />
                 </View>
                 {!!item.body && (
