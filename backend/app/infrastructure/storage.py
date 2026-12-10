@@ -1,7 +1,8 @@
 """Armazenamento de imagens de perfil (foto e fundo).
 
 Os arquivos são gravados exatamente como enviados — sem reprocessar —, então
-GIFs e WebPs animados continuam animados. Dois destinos:
+GIFs e WebPs animados continuam animados. A exceção é vídeo curto (o "GIF" do WhatsApp
+é um MP4): vira WebP animado antes de gravar (video_convert.py). Dois destinos:
 
 - ImageStorage: disco local, servido pela API em /uploads (desenvolvimento e testes).
 - SupabaseImageStorage: bucket público do Supabase Storage (produção no Render,
@@ -18,6 +19,7 @@ import httpx
 
 from app.core.config import settings
 from app.infrastructure.exceptions import BadRequestError
+from app.infrastructure.video_convert import is_video, video_to_animated_webp
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,17 @@ def detect_image_extension(data: bytes) -> str | None:
     return None
 
 
+async def prepare_image(kind: ImageKind, data: bytes) -> bytes:
+    """Vídeo curto vira WebP animado; imagem passa como veio."""
+    if is_video(data):
+        # a rota lê até o maior limite + 1 byte: passou disso, o vídeo chegou cortado
+        if len(data) > max(MAX_BYTES.values()):
+            limit_mb = max(MAX_BYTES.values()) // (1024 * 1024)
+            raise BadRequestError(f"Video is too large (max {limit_mb} MB).")
+        return await video_to_animated_webp(data, kind)
+    return data
+
+
 def validate_image(kind: ImageKind, data: bytes) -> str:
     """Confere tamanho e formato; devolve a extensão."""
     if len(data) > MAX_BYTES[kind]:
@@ -67,6 +80,7 @@ def validate_image(kind: ImageKind, data: bytes) -> str:
 class ImageStorage:
     async def save(self, kind: ImageKind, data: bytes) -> str:
         """Grava a imagem e devolve a URL relativa (ex: /uploads/avatars/<id>.gif)."""
+        data = await prepare_image(kind, data)
         ext = validate_image(kind, data)
         folder = upload_root() / kind
         folder.mkdir(parents=True, exist_ok=True)
@@ -105,6 +119,7 @@ class SupabaseImageStorage(ImageStorage):
         return httpx.AsyncClient(headers=self._headers, timeout=30, transport=self._transport)
 
     async def save(self, kind: ImageKind, data: bytes) -> str:
+        data = await prepare_image(kind, data)
         ext = validate_image(kind, data)
         path = f"{kind}/{uuid.uuid4().hex}.{ext}"
         async with self._client() as client:

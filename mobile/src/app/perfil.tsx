@@ -58,6 +58,8 @@ function friendlyError(e: any): string {
     return "A nova senha deve ser diferente da atual.";
   if (msg === "Password is incorrect.") return "Senha incorreta.";
   if (msg.startsWith("Image is too large")) return "Imagem muito grande.";
+  if (msg.startsWith("Video is too large")) return "Vídeo muito grande (máx. 10 MB).";
+  if (msg.startsWith("Could not read this video")) return "Não deu para ler esse vídeo. Tente outro arquivo.";
   if (msg.startsWith("Unsupported image format")) return "Formato não suportado. Use PNG, JPG, WebP ou GIF.";
   return msg || "Algo deu errado. Tente de novo.";
 }
@@ -66,9 +68,11 @@ function friendlyError(e: any): string {
 // que transformaria o GIF em imagem parada: o ajuste é feito na tela "Ajustar foto".
 // legacy: no Android abre o seletor de arquivos do sistema (Galeria, Arquivos, Downloads...)
 // em vez do seletor de fotos novo, que mostra só o Google Fotos e esconde GIFs baixados.
+// Vídeos entram porque o "GIF" do WhatsApp e do teclado é um MP4: o servidor converte os
+// primeiros segundos em imagem animada (backend/app/infrastructure/video_convert.py).
 async function pickImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ["images"],
+    mediaTypes: ["images", "videos"],
     allowsEditing: false,
     quality: 1,
     legacy: true,
@@ -76,14 +80,19 @@ async function pickImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   return result.canceled ? null : result.assets[0];
 }
 
-const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "mp4", "webm", "mov"];
+const VIDEO_MAX_MB = 10;
+
+const isVideo = (asset: ImagePicker.ImagePickerAsset) =>
+  asset.type === "video" || !!asset.mimeType?.startsWith("video/");
 
 // O seletor de arquivos devolve endereços "content://" sem extensão: o tipo vem do mimeType
 function toLocalFile(asset: ImagePicker.ImagePickerAsset): LocalFile {
   const fromName = (asset.fileName ?? asset.uri).split(".").pop()?.toLowerCase() ?? "";
   const fromMime = asset.mimeType?.split("/")[1]?.toLowerCase() ?? "";
   const ext = [fromName, fromMime].find((e) => IMAGE_EXTENSIONS.includes(e)) ?? "jpg";
-  const type = asset.mimeType ?? (ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`);
+  const video = ["mp4", "webm", "mov"].includes(ext);
+  const type = asset.mimeType ?? (ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `${video ? "video" : "image"}/${ext}`);
   return { uri: asset.uri, name: asset.fileName ?? `imagem.${ext}`, type };
 }
 
@@ -218,12 +227,36 @@ export default function Perfil() {
     setImageMessage(null);
     const asset = await pickImage();
     if (!asset) return;
+    if (isVideo(asset)) return uploadVideo(kind, asset);
     if (asset.fileSize && asset.fileSize > MAX_MB[kind] * 1024 * 1024) {
       setImageMessage({ ok: false, text: `Imagem muito grande (máx. ${MAX_MB[kind]} MB).` });
       return;
     }
     // antes de enviar, a pessoa ajusta o enquadramento
     setAdjust({ kind, uri: asset.uri, file: toLocalFile(asset), crop: null });
+  }
+
+  // Vídeo curto (o "GIF" do WhatsApp): vai direto para o servidor, que devolve a imagem
+  // animada; o enquadramento fica no padrão e dá para ajustar depois segurando a foto.
+  async function uploadVideo(kind: ProfileImage, asset: ImagePicker.ImagePickerAsset) {
+    if (asset.fileSize && asset.fileSize > VIDEO_MAX_MB * 1024 * 1024) {
+      // TEXTO EDITÁVEL
+      setImageMessage({ ok: false, text: `Vídeo muito grande (máx. ${VIDEO_MAX_MB} MB).` });
+      return;
+    }
+    setUploading(kind);
+    try {
+      await setImage(kind, toLocalFile(asset));
+      // TEXTO EDITÁVEL
+      setImageMessage({
+        ok: true,
+        text: `${kind === "avatar" ? "Foto atualizada" : "Fundo atualizado"}. Segure a imagem para ajustar o enquadramento.`,
+      });
+    } catch (e) {
+      setImageMessage({ ok: false, text: friendlyError(e) });
+    } finally {
+      setUploading(null);
+    }
   }
 
   // Segurar a foto ou o fundo: reajustar a imagem que já está no perfil
