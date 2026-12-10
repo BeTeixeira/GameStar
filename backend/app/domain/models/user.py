@@ -74,6 +74,10 @@ class User(Base):
     # assim o GIF continua animado e dá para reajustar sem enviar de novo
     avatar_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
     banner_crop: Mapped[dict[str, float] | None] = mapped_column(JSON, nullable=True)
+    # Personalização equipada (ids de app/domain/cosmetic_catalog.py); None = padrão do app
+    theme_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    border_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    name_style_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     # Preferências (só o próprio usuário vê)
     notify_friend_requests: Mapped[bool] = mapped_column(

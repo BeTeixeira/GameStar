@@ -135,6 +135,10 @@ class UserResponse(BaseModel):
     banner_url: str | None = None
     avatar_crop: ImageCrop | None = None
     banner_crop: ImageCrop | None = None
+    # personalização equipada (None = padrão do app)
+    theme_id: str | None = None
+    border_id: str | None = None
+    name_style_id: str | None = None
     private_profile: bool = False
     account_type: AccountType = AccountType.normal
     expertise_area: ExpertArea | None = None
@@ -160,6 +164,10 @@ class PublicProfile(BaseModel):
     banner_url: str | None = None
     avatar_crop: ImageCrop | None = None
     banner_crop: ImageCrop | None = None
+    # personalização equipada (None = padrão do app)
+    theme_id: str | None = None
+    border_id: str | None = None
+    name_style_id: str | None = None
     bio: str | None = None
     account_type: AccountType = AccountType.normal
     expertise_area: ExpertArea | None = None

@@ -9,6 +9,7 @@ from app.domain.models.review_like import ReviewLike
 from app.domain.models.review_report import ReportReason, ReportStatus, ReviewReport
 from app.domain.models.user import AccountType, ExpertArea, User
 from app.domain.models.user_badge import UserBadge
+from app.domain.models.user_cosmetic import UserCosmetic
 
 __all__ = [
     "User",
@@ -31,4 +32,5 @@ __all__ = [
     "PushToken",
     "FriendshipStatus",
     "UserBadge",
+    "UserCosmetic",
 ]

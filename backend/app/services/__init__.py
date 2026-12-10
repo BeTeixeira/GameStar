@@ -1,5 +1,6 @@
 from app.services.admin_service import AdminService
 from app.services.badge_service import BadgeService
+from app.services.cosmetic_service import CosmeticService
 from app.services.expert_request_service import ExpertRequestService
 from app.services.feed_service import FeedService
 from app.services.follow_service import FollowService
@@ -26,6 +27,7 @@ __all__ = [
     "ExpertRequestService",
     "AdminService",
     "BadgeService",
+    "CosmeticService",
     "SteamImportService",
     "IgdbImportService",
     "FeedService",

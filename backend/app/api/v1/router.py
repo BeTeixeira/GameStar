@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     admin,
     auth,
     badges,
+    cosmetics,
     expert_requests,
     feed,
     friends,
@@ -24,6 +25,7 @@ router.include_router(reviews.router)
 router.include_router(feed.router)
 router.include_router(library.router)
 router.include_router(badges.router)
+router.include_router(cosmetics.router)
 router.include_router(friends.router)
 router.include_router(notifications.router)
 router.include_router(moderation.router)
