@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Modal, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Modal, StyleSheet, Text, TouchableOpacity, TurboModuleRegistry, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -14,6 +14,31 @@ type Props = {
   author: ShareAuthor;
   onClose: () => void;
 };
+
+// TEXTO EDITÁVEL — vai junto com a imagem (WhatsApp, Telegram...). O Instagram ignora o texto.
+const SHARE_MESSAGE =
+  "Quer ver mais avaliações desse jogo ou de outros? Vem pro GameStar conferir! 🎮⭐";
+
+// react-native-share manda imagem + mensagem juntas. Ela é nativa: só existe no APK; no Expo Go
+// cai no expo-sharing, que manda só a imagem.
+const hasNativeShare = TurboModuleRegistry.get("RNShare") != null;
+
+async function shareImage(uri: string) {
+  const url = uri.startsWith("file://") ? uri : `file://${uri}`;
+  if (hasNativeShare) {
+    const Share = (await import("react-native-share")).default;
+    // TEXTO EDITÁVEL: título da janela de compartilhar
+    await Share.open({ url, type: "image/png", message: SHARE_MESSAGE, title: "Compartilhar avaliação" });
+    return;
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error("sharing unavailable");
+  await Sharing.shareAsync(url, { mimeType: "image/png", dialogTitle: "Compartilhar avaliação" });
+}
+
+// Fechar a janela de compartilhar sem escolher app não é erro
+function isUserCancel(e: unknown) {
+  return e instanceof Error && /cancel|dismiss/i.test(e.message);
+}
 
 // TEXTOS EDITÁVEIS
 const FORMATS: { value: ShareFormat; label: string }[] = [
@@ -55,10 +80,9 @@ export default function ShareReviewModal({ data, author, onClose }: Props) {
     try {
       // tamanho exato do molde (1080×1920 ou 1080×1350), seja qual for a densidade da tela
       const uri = await captureRef(cardRef, { format: "png", quality: 1, result: "tmpfile", ...SHARE_SIZES[format] });
-      if (!(await Sharing.isAvailableAsync())) throw new Error("sharing unavailable");
-      // TEXTO EDITÁVEL
-      await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Compartilhar avaliação" });
-    } catch {
+      await shareImage(uri);
+    } catch (e) {
+      if (isUserCancel(e)) return;
       // TEXTO EDITÁVEL
       setError("Não foi possível gerar a imagem. Tente de novo.");
     } finally {
