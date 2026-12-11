@@ -5,7 +5,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ImageCrop } from "../types";
-import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, offsetToCrop, roundCrop, Size } from "../utils/crop";
+import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
 
 type Props = {
   visible: boolean;
@@ -142,7 +142,8 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
                   autoplay
                   onLoad={(e) => {
                     const { width, height } = e.source;
-                    if (width && height) setImage({ width, height });
+                    // recarga do Android não muda o tamanho nem desfaz o ajuste da pessoa
+                    setImage((current) => nextImageSize(current, { width, height }));
                   }}
                 />
               </Animated.View>
