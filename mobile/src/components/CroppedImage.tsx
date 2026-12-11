@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { ImageCrop } from "../types";
-import { placeImage, Size } from "../utils/crop";
+import { nextImageSize, placeImage, Size } from "../utils/crop";
 
 type Props = {
   uri: string;
@@ -35,8 +35,11 @@ export default function CroppedImage({ uri, crop }: Props) {
         autoplay
         transition={150}
         onLoad={(e) => {
-          const size = { width: e.source.width, height: e.source.height };
-          if (!size.width || !size.height) return;
+          // recarga da mesma imagem devolve o mesmo objeto: o React não redesenha e o ciclo
+          // de recarga do Android não começa (veja nextImageSize)
+          const loaded = { width: e.source.width, height: e.source.height };
+          const size = nextImageSize(imageSizes.get(uri) ?? null, loaded);
+          if (!size) return;
           imageSizes.set(uri, size);
           setImage(size);
         }}

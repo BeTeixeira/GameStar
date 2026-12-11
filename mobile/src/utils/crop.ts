@@ -21,6 +21,23 @@ export type Placement = { left: number; top: number; width: number; height: numb
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+// Tamanho da imagem a usar depois de um onLoad. No Android o expo-image informa o tamanho JÁ
+// REDUZIDO para a view e recarrega quando a view muda de tamanho: seguir cada onLoad muda a view
+// por arredondamento, que recarrega de novo, sem fim (fundo piscando). Para enquadrar só a
+// proporção importa, então só troca se ela mudar de verdade.
+const SAME_RATIO_TOLERANCE = 0.01;
+
+// Quanto 1 px de arredondamento em cada lado mexe na proporção (pesa em imagens pequenas)
+const roundingError = (s: Size) => 1 / s.width + 1 / s.height;
+
+export function nextImageSize(current: Size | null, loaded: Size): Size | null {
+  if (!loaded.width || !loaded.height) return current;
+  if (!current) return loaded;
+  const change = Math.abs(loaded.width / loaded.height / (current.width / current.height) - 1);
+  const tolerance = SAME_RATIO_TOLERANCE + roundingError(loaded) + roundingError(current);
+  return change > tolerance ? loaded : current;
+}
+
 // Escala que faz a imagem cobrir o quadro (zoom 1)
 function coverScale(frame: Size, image: Size): number {
   return Math.max(frame.width / image.width, frame.height / image.height);
