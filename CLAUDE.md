@@ -135,6 +135,35 @@ Antes de cada PR: `cd mobile && npx tsc --noEmit` precisa passar limpo.
 
 No celular, o update chega fechando e abrindo o app duas vezes.
 
+## Versionamento do app
+
+Cada APK novo tem uma release no GitHub com o APK anexado. Assim quem testa sabe qual
+versão tem e onde baixar.
+
+- **Versão** (`version` em `mobile/app.json`, ex.: `0.2.0-beta`): é o nome que aparece
+  para o usuário. Suba a versão só num APK novo, nunca sozinha nem num EAS Update. Ela entra
+  no fingerprint: trocar a versão depois do build faz o APK que acabou de sair parar de
+  receber updates. A mudança vai num PR antes do build.
+  - Minor (`0.2.0` → `0.3.0`): APK com funcionalidades novas.
+  - Patch (`0.2.0` → `0.2.1`): APK só com correções.
+  - O sufixo `-beta` fica até a primeira versão nas lojas.
+- **versionCode**: não mexa. O EAS guarda o número e soma 1 a cada build
+  (`appVersionSource: remote` e `autoIncrement` no `eas.json`).
+- **Release no GitHub**, depois que o build termina (com aprovação, como o build):
+  1. Confira se o `runtimeVersion` do build bate com o fingerprint da `main`
+     (`npx expo-updates fingerprint:generate --platform android`).
+  2. Baixe o APK do EAS como `gamestar-<versão>.apk` e crie a release:
+     `gh release create app-v<versão> gamestar-<versão>.apk --target <sha completo do commit> --title "GameStar <versão sem -beta> (beta)" --notes-file notas.md --prerelease`.
+  3. Notas em português, para quem usa o app: **Novidades**, **Correções** e **Como
+     atualizar**. Liste os PRs mergeados desde a release anterior
+     (`git log app-v<anterior>..HEAD --merges`). Avise quando o APK traz biblioteca nativa
+     nova: os updates seguintes só chegam a quem instalar esse APK.
+- **Mais de um APK na mesma versão** (ex.: um build corrigindo outro, sem subir a versão):
+  troque o APK da release que já existe (`gh release upload app-v<versão> <apk> --clobber`)
+  e acrescente nas notas o que mudou.
+- **EAS Update** não ganha release nem muda a versão: só o `--message` explica o que mudou.
+- O backend não tem versão própria: o deploy no Render é sempre o último commit da `main`.
+
 ## Infraestrutura
 
 - **API**: Render (plano Free, Virginia), `https://gamestar-api.onrender.com`.
