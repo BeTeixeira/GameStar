@@ -12,6 +12,7 @@ import { useGames } from "../../context/GamesContext";
 import { api } from "../../services/api";
 import { ApiGame, ApiGameDraft, ApiIgdbDraft } from "../../types";
 import CategoryPicker from "../../components/admin/CategoryPicker";
+import PlatformPicker from "../../components/admin/PlatformPicker";
 import IgdbImport from "../../components/admin/IgdbImport";
 
 // Formulário de jogo do admin — rota "/admin/jogo" (novo) ou "/admin/jogo?id=<id>" (editar).
@@ -44,6 +45,7 @@ export default function AdminGameForm() {
   const [genre, setGenre] = useState("");
   const [category, setCategory] = useState("");
   const [gameStyles, setGameStyles] = useState<string[]>([]);
+  const [platforms, setPlatforms] = useState<string[]>([]);
   const [developer, setDeveloper] = useState("");
   const [releaseDate, setReleaseDate] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
@@ -69,6 +71,7 @@ export default function AdminGameForm() {
         setGenre(g.genre ?? "");
         setCategory(g.category ?? "");
         setGameStyles(g.styles ?? []);
+        setPlatforms(g.platforms ?? []);
         setDeveloper(g.developer ?? "");
         setReleaseDate(g.release_date ?? "");
         setCoverUrl(g.cover_image_url ?? "");
@@ -97,6 +100,7 @@ export default function AdminGameForm() {
       setScreenshots(draft.screenshots);
       setSteamAppId(draft.steam_app_id);
       setIgdbId(null);
+      setPlatforms(draft.platforms ?? ["steam"]);
       setSummaryInEnglish(false);
       // TEXTO EDITÁVEL
       setImportMessage({ ok: true, text: "Dados importados. Confira e toque em Cadastrar jogo." });
@@ -113,6 +117,7 @@ export default function AdminGameForm() {
     setGenre(draft.genre ?? "");
     setCategory(draft.category ?? "");
     setGameStyles(draft.styles ?? []);
+    setPlatforms(draft.platforms ?? []);
     setDeveloper(draft.developer ?? "");
     setReleaseDate(draft.release_date ?? "");
     setCoverUrl(draft.cover_image_url ?? "");
@@ -143,6 +148,7 @@ export default function AdminGameForm() {
       genre: orNull(genre),
       category: category || null,
       styles: gameStyles,
+      platforms,
       developer: orNull(developer),
       release_date: orNull(releaseDate),
       cover_image_url: orNull(coverUrl),
@@ -237,6 +243,7 @@ export default function AdminGameForm() {
                 setGameStyles(st);
               }}
             />
+            <PlatformPicker platforms={platforms} onChange={setPlatforms} />
             <ProfileField label="Gênero (texto livre, entra na busca)" value={genre} onChangeText={setGenre} maxLength={100} placeholder="ex: Ação, Indie" />
             <ProfileField label="Desenvolvedora" value={developer} onChangeText={setDeveloper} maxLength={200} />
             <ProfileField

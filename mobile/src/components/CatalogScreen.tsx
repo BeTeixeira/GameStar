@@ -13,6 +13,8 @@ import { CatalogLayout, loadCatalogLayout, saveCatalogLayout } from "../services
 import SearchBar from "./SearchBar";
 import { searchGames } from "../utils/gameSearch";
 import FilterPills from "./FilterPills";
+import PlatformFilter from "./PlatformFilter";
+import { matchesPlatforms } from "../data/plataformas";
 import BottomTabs from "./BottomTabs";
 import { useLibrary } from "../context/LibraryContext";
 
@@ -52,6 +54,11 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const { myReviewFor } = useLibrary();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpertFilter>("todos");
+  // Filtro de plataformas: grupo (PC, Console, Celular) e plataformas marcadas dele
+  const [platformGroup, setPlatformGroup] = useState("");
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  // Só mostra o filtro quando algum jogo tem plataforma (API antiga não manda)
+  const hasPlatforms = useMemo(() => games.some((g) => g.platforms.length > 0), [games]);
   // Modo de exibição: lista (padrão) ou grade com capas, duas por linha
   const [layout, setLayout] = useState<CatalogLayout>("list");
   const isGrid = layout === "grid";
@@ -69,9 +76,10 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const filteredGames = useMemo(() => {
     let base = expert && filter === "nao_analisados" ? games.filter((g) => !myReviewFor(g.id)) : games;
     if (category) base = base.filter((g) => matchesCategory(g, category, categoryStyles));
+    if (platformGroup) base = base.filter((g) => matchesPlatforms(g.platforms, platformGroup, platforms));
     // sigla, palavras fora de ordem, sem acento e erro de digitação (src/utils/gameSearch.ts)
     return searchGames(base, query);
-  }, [games, query, expert, filter, myReviewFor, category, categoryStyles]);
+  }, [games, query, expert, filter, myReviewFor, category, categoryStyles, platformGroup, platforms]);
 
   const openCategories = () => router.push({ pathname: "/categorias", params: { origem: pathname } });
   const clearCategory = () => router.setParams({ categoria: undefined, estilos: undefined });
@@ -105,7 +113,11 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
       );
     return (
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-        {query ? `Nenhum jogo encontrado para "${query}".` : "Nenhum jogo cadastrado ainda."}
+        {query
+          ? `Nenhum jogo encontrado para "${query}".`
+          : category || platformGroup
+            ? "Nenhum jogo com esse filtro."
+            : "Nenhum jogo cadastrado ainda."}
       </Text>
     );
   };
@@ -135,6 +147,19 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
         {expert && <FilterPills<ExpertFilter> options={EXPERT_FILTERS} selected={filter} onSelect={setFilter} />}
 
+        {/* PLATAFORMAS — filtro em duas etapas (src/components/PlatformFilter.tsx) */}
+        {hasPlatforms && (
+          <PlatformFilter
+            games={games}
+            group={platformGroup}
+            picked={platforms}
+            onChange={(group, picked) => {
+              setPlatformGroup(group);
+              setPlatforms(picked);
+            }}
+          />
+        )}
+
         {/* FILTRO ATIVO — categoria escolhida na tela Categorias; o X volta para todos */}
         {!!category && (
           <TouchableOpacity
@@ -153,7 +178,7 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
         <View style={styles.titleRow}>
           {/* TEXTO EDITÁVEL — título da lista */}
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            {query ? "Resultados da busca" : category ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : "Jogos recomendados"}
+            {query ? "Resultados da busca" : category || platformGroup ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : "Jogos recomendados"}
           </Text>
           {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
           <TouchableOpacity

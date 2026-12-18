@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator
 
 from app.domain.game_categories import check_category, check_styles
+from app.domain.game_platforms import check_platforms
 
 MAX_SCREENSHOTS = 20
 ScreenshotUrl = Annotated[str, Field(min_length=1, max_length=500)]
@@ -15,6 +16,7 @@ class GameCreate(BaseModel):
     genre: str | None = Field(None, max_length=100)
     category: str | None = None
     styles: list[str] = Field(default_factory=list)
+    platforms: list[str] = Field(default_factory=list)
     developer: str | None = Field(None, max_length=200)
     release_date: date | None = None
     description: str | None = None
@@ -25,6 +27,7 @@ class GameCreate(BaseModel):
 
     _category = field_validator("category")(check_category)
     _styles = field_validator("styles")(check_styles)
+    _platforms = field_validator("platforms")(check_platforms)
 
 
 class GameUpdate(BaseModel):
@@ -32,6 +35,7 @@ class GameUpdate(BaseModel):
     genre: str | None = None
     category: str | None = None
     styles: list[str] | None = None
+    platforms: list[str] | None = None
     developer: str | None = None
     release_date: date | None = None
     description: str | None = None
@@ -49,6 +53,8 @@ class GameUpdate(BaseModel):
     _category = field_validator("category")(check_category)
     # "styles": null apaga os estilos (a coluna não aceita nulo)
     _styles = field_validator("styles")(check_styles)
+    # "platforms": null apaga as plataformas (a coluna não aceita nulo)
+    _platforms = field_validator("platforms")(check_platforms)
 
 
 class GameResponse(BaseModel):
@@ -59,6 +65,7 @@ class GameResponse(BaseModel):
     genre: str | None
     category: str | None = None
     styles: list[str] = []
+    platforms: list[str] = []
     developer: str | None
     release_date: date | None
     description: str | None

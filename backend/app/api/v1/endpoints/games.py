@@ -16,6 +16,7 @@ from app.domain.schemas.igdb_import import (
     SEARCH_TEXT_MAX_LENGTH,
     IgdbGameDraft,
     IgdbImportRequest,
+    IgdbPlatforms,
     IgdbSearchResult,
 )
 from app.domain.schemas.steam_import import GameDraft, SteamImportRequest
@@ -101,6 +102,17 @@ async def import_from_igdb(
 ) -> IgdbGameDraft:
     """Busca o jogo no IGDB (link ou número) e devolve o formulário preenchido. Não salva."""
     return await service.import_draft(data.url)
+
+
+@router.post("/{game_id}/igdb-platforms", response_model=IgdbPlatforms)
+async def platforms_from_igdb(
+    game_id: uuid.UUID,
+    service: IgdbImportServiceDep,
+    _admin: AdminUser,
+    save: bool = Query(True, description="False só mostra, sem salvar"),
+) -> IgdbPlatforms:
+    """Preenche as plataformas de um jogo do catálogo pelo número dele no IGDB."""
+    return await service.platforms_for(game_id, save=save)
 
 
 @router.patch("/{game_id}", response_model=GameResponse)

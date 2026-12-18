@@ -90,6 +90,7 @@ class SteamImportService:
         draft = GameDraft(
             steam_app_id=app_id,
             title=title,
+            platforms=["steam"],
             genre=_join_genres(details.get("genres") or []),
             developer=(developers[0].get("name") or None) if developers else None,
             release_date=_release_date(item.get("release") or {}),

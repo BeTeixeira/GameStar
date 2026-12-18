@@ -22,6 +22,10 @@ class Game(Base):
     styles: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list, server_default="[]"
     )
+    # Plataformas do filtro do catálogo (app/domain/game_platforms.py): Steam, Xbox, Switch...
+    platforms: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     developer: Mapped[str | None] = mapped_column(String(200))
     release_date: Mapped[date | None] = mapped_column(Date)
     description: Mapped[str | None] = mapped_column(Text)

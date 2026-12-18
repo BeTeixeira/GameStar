@@ -43,6 +43,12 @@ WITCHER_GAME: dict[str, Any] = {
     ],
     "cover": {"id": 89386, "image_id": "co1wyy"},
     "screenshots": [{"id": i, "image_id": f"sc{i}"} for i in range(25)],
+    "platforms": [
+        {"id": 6},  # PC
+        {"id": 48, "platform_family": 1},  # PS4
+        {"id": 49, "platform_family": 2},  # Xbox One
+        {"id": 130, "platform_family": 5},  # Switch
+    ],
     "external_games": [
         {"id": 1, "uid": "292030", "external_game_source": 1},  # Steam
         {"id": 2, "uid": "1207664663", "external_game_source": 5},  # GOG
@@ -165,6 +171,7 @@ async def test_draft_is_translated() -> None:
     assert draft.cover_image_url == f"{IMAGES}/t_cover_big_2x/co1wyy.jpg"
     assert len(draft.screenshots) == MAX_SCREENSHOTS
     assert draft.screenshots[0] == f"{IMAGES}/t_1080p/sc0.jpg"
+    assert draft.platforms == ["steam", "gog", "playstation", "xbox", "switch"]
 
 
 async def test_by_link_uses_the_slug() -> None:
