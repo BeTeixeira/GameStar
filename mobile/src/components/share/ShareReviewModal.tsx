@@ -21,7 +21,8 @@ const SHARE_MESSAGE =
 
 // react-native-share manda imagem + mensagem juntas. Ela é nativa: só existe no APK; no Expo Go
 // cai no expo-sharing, que manda só a imagem.
-const hasNativeShare = TurboModuleRegistry.get("RNShare") != null;
+// No navegador (versão web) o TurboModuleRegistry não existe
+const hasNativeShare = TurboModuleRegistry?.get?.("RNShare") != null;
 
 async function shareImage(uri: string) {
   const url = uri.startsWith("file://") ? uri : `file://${uri}`;

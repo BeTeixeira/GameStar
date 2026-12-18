@@ -13,8 +13,7 @@ import { CatalogLayout, loadCatalogLayout, saveCatalogLayout } from "../services
 import SearchBar from "./SearchBar";
 import { searchGames } from "../utils/gameSearch";
 import FilterPills from "./FilterPills";
-import PlatformFilter from "./PlatformFilter";
-import { matchesPlatforms } from "../data/plataformas";
+import { matchesPlatforms, PLATFORM_GROUPS, platformName } from "../data/plataformas";
 import BottomTabs from "./BottomTabs";
 import { useLibrary } from "../context/LibraryContext";
 
@@ -47,18 +46,16 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const { colors } = useAppTheme();
   const router = useRouter();
   const pathname = usePathname();
-  const params = useLocalSearchParams<{ categoria?: string; estilos?: string }>();
+  const params = useLocalSearchParams<{ categoria?: string; estilos?: string; plataforma?: string; plataformas?: string }>();
   const category = params.categoria ?? "";
   const categoryStyles = useMemo(() => (params.estilos ? params.estilos.split(",").filter(Boolean) : []), [params.estilos]);
+  // Filtro de plataformas, também escolhido na tela Categorias: ?plataforma=console&plataformas=xbox,switch
+  const platformGroup = params.plataforma ?? "";
+  const platforms = useMemo(() => (params.plataformas ? params.plataformas.split(",").filter(Boolean) : []), [params.plataformas]);
   const { games, isLoading, error, refresh } = useGames();
   const { myReviewFor } = useLibrary();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ExpertFilter>("todos");
-  // Filtro de plataformas: grupo (PC, Console, Celular) e plataformas marcadas dele
-  const [platformGroup, setPlatformGroup] = useState("");
-  const [platforms, setPlatforms] = useState<string[]>([]);
-  // Só mostra o filtro quando algum jogo tem plataforma (API antiga não manda)
-  const hasPlatforms = useMemo(() => games.some((g) => g.platforms.length > 0), [games]);
   // Modo de exibição: lista (padrão) ou grade com capas, duas por linha
   const [layout, setLayout] = useState<CatalogLayout>("list");
   const isGrid = layout === "grid";
@@ -83,6 +80,14 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
   const openCategories = () => router.push({ pathname: "/categorias", params: { origem: pathname } });
   const clearCategory = () => router.setParams({ categoria: undefined, estilos: undefined });
+  const clearPlatform = () => router.setParams({ plataforma: undefined, plataformas: undefined });
+  // Ex.: "Console", "Console · Xbox" ou "Console · 2 plataformas"
+  const platformGroupName = PLATFORM_GROUPS.find((g) => g.code === platformGroup)?.name ?? "";
+  const platformLabel = !platformGroup
+    ? ""
+    : platforms.length === 0
+      ? platformGroupName
+      : `${platformGroupName} · ${platforms.length === 1 ? platformName(platforms[0]) : `${platforms.length} plataformas`}`;
   // Ex.: "Tiro", "Tiro · FPS (First-Person Shooter)" ou "Tiro · 2 estilos"
   const categoryLabel = !category
     ? ""
@@ -147,32 +152,36 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
         {expert && <FilterPills<ExpertFilter> options={EXPERT_FILTERS} selected={filter} onSelect={setFilter} />}
 
-        {/* PLATAFORMAS — filtro em duas etapas (src/components/PlatformFilter.tsx) */}
-        {hasPlatforms && (
-          <PlatformFilter
-            games={games}
-            group={platformGroup}
-            picked={platforms}
-            onChange={(group, picked) => {
-              setPlatformGroup(group);
-              setPlatforms(picked);
-            }}
-          />
-        )}
-
-        {/* FILTRO ATIVO — categoria escolhida na tela Categorias; o X volta para todos */}
-        {!!category && (
-          <TouchableOpacity
-            onPress={clearCategory}
-            style={[styles.activeFilter, { borderColor: colors.accent }]}
-            accessibilityRole="button"
-            accessibilityLabel={`Tirar o filtro ${categoryLabel}`}
-          >
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.activeFilterText, { color: colors.accent }]}>
-              {categoryLabel}
-            </Text>
-            <Ionicons name="close" size={14} color={colors.accent} />
-          </TouchableOpacity>
+        {/* FILTROS ATIVOS — plataforma e categoria escolhidas na tela Categorias; o X tira cada um */}
+        {(!!platformGroup || !!category) && (
+          <View style={styles.activeRow}>
+            {!!platformGroup && (
+              <TouchableOpacity
+                onPress={clearPlatform}
+                style={[styles.activeFilter, { borderColor: colors.accent }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Tirar o filtro ${platformLabel}`}
+              >
+                <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.activeFilterText, { color: colors.accent }]}>
+                  {platformLabel}
+                </Text>
+                <Ionicons name="close" size={14} color={colors.accent} />
+              </TouchableOpacity>
+            )}
+            {!!category && (
+              <TouchableOpacity
+                onPress={clearCategory}
+                style={[styles.activeFilter, { borderColor: colors.accent }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Tirar o filtro ${categoryLabel}`}
+              >
+                <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[styles.activeFilterText, { color: colors.accent }]}>
+                  {categoryLabel}
+                </Text>
+                <Ionicons name="close" size={14} color={colors.accent} />
+              </TouchableOpacity>
+            )}
+          </View>
         )}
 
         <View style={styles.titleRow}>
@@ -248,6 +257,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   categoriesText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600", paddingVertical: 1 },
+  activeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
   activeFilter: {
     flexDirection: "row",
     alignItems: "center",
@@ -257,7 +267,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 5,
-    marginBottom: 10,
     maxWidth: "100%",
   },
   activeFilterText: { fontSize: 12, fontWeight: "600", paddingVertical: 1, flexShrink: 1 },
