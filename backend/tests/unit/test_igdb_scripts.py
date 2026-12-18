@@ -125,3 +125,22 @@ def test_shipped_lists_are_readable(mods: tuple[ModuleType, ModuleType], name: s
         assert len({w.title for w in wanted}) == len(wanted)
     else:
         assert len(upd.read_synopses(SCRIPTS / name)) >= 40
+
+
+def test_platform_script_picks_linked_games_without_platforms() -> None:
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        script = _load("igdb_plataformas")
+    finally:
+        sys.path.remove(str(SCRIPTS))
+    games = [
+        {"title": "A", "igdb_id": 1, "platforms": []},
+        {"title": "B", "igdb_id": 2, "platforms": ["steam"]},
+        {"title": "C", "igdb_id": None, "platforms": []},
+        {"title": "D", "igdb_id": None, "platforms": ["xbox"]},
+    ]
+    linked, unlinked = script.games_to_fill(games, redo=False)
+    assert ([g["title"] for g in linked], [g["title"] for g in unlinked]) == (["A"], ["C"])
+    linked, unlinked = script.games_to_fill(games, redo=True)
+    titles = ([g["title"] for g in linked], [g["title"] for g in unlinked])
+    assert titles == (["A", "B"], ["C", "D"])

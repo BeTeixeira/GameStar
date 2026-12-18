@@ -8,6 +8,7 @@ import BottomTabs from "../components/BottomTabs";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useGames } from "../context/GamesContext";
 import { CATEGORIES } from "../data/categorias";
+import { matchesPlatforms, PLATFORM_GROUPS, platformName } from "../data/plataformas";
 import { matchesCategory } from "../components/CatalogScreen";
 
 // ============================================================
@@ -17,7 +18,11 @@ import { matchesCategory } from "../components/CatalogScreen";
 //      e as subcategorias (estilos). Dá para marcar mais de uma subcategoria;
 //   3) ao marcar algo, sobe a barra com Buscar e Cancelar. Só o Buscar aplica o filtro:
 //      um toque sem querer não troca a lista.
+// Antes das categorias fica a seção PLATAFORMAS, que funciona do mesmo jeito: PC, Console ou
+// Celular abrem um painel com "Todos de ..." e as plataformas (Steam, Xbox, Switch...).
+// Plataforma e categoria podem ser usadas juntas.
 // O Buscar volta para o catálogo de onde veio (?origem=) com ?categoria=...&estilos=...
+// e ?plataforma=...&plataformas=...
 // ============================================================
 
 const COLUMNS = 2;
@@ -34,6 +39,33 @@ export default function CategoriesScreen() {
   const [open, setOpen] = useState<string | null>(null);
   // Seleção: null = nada marcado; [] = todos os jogos da categoria aberta; [...] = estilos
   const [picked, setPicked] = useState<string[] | null>(null);
+
+  // Plataformas: grupo aberto e seleção (null = nada; [] = o grupo inteiro; [...] = plataformas)
+  const [platformOpen, setPlatformOpen] = useState<string | null>(null);
+  const [platformPicked, setPlatformPicked] = useState<string[] | null>(null);
+
+  const platformCounts = useMemo(() => {
+    const byPlatform = new Map<string, number>();
+    const byGroup = new Map<string, number>();
+    for (const g of games) {
+      for (const p of g.platforms) byPlatform.set(p, (byPlatform.get(p) ?? 0) + 1);
+      for (const group of PLATFORM_GROUPS)
+        if (matchesPlatforms(g.platforms, group.code, [])) byGroup.set(group.code, (byGroup.get(group.code) ?? 0) + 1);
+    }
+    return { byPlatform, byGroup };
+  }, [games]);
+
+  const togglePlatformGroup = (code: string) => {
+    setPlatformOpen((current) => (current === code ? null : code));
+    setPlatformPicked(null);
+  };
+  const pickAllPlatforms = () => setPlatformPicked((p) => (p !== null && p.length === 0 ? null : []));
+  const togglePlatform = (code: string) =>
+    setPlatformPicked((p) => {
+      const list = p ?? [];
+      const next = list.includes(code) ? list.filter((x) => x !== code) : [...list, code];
+      return next.length === 0 ? null : next;
+    });
 
   const counts = useMemo(() => {
     const byCategory = new Map<string, number>();
@@ -61,21 +93,43 @@ export default function CategoriesScreen() {
     });
 
   const resultCount = useMemo(
-    () => (open && picked ? games.filter((g) => matchesCategory(g, open, picked)).length : 0),
-    [games, open, picked],
+    () =>
+      games.filter(
+        (g) =>
+          (!open || !picked || matchesCategory(g, open, picked)) &&
+          (!platformOpen || !platformPicked || matchesPlatforms(g.platforms, platformOpen, platformPicked)),
+      ).length,
+    [games, open, picked, platformOpen, platformPicked],
   );
 
+  const hasCategory = !!open && picked !== null;
+  const hasPlatform = !!platformOpen && platformPicked !== null;
+
   const search = () => {
-    if (!open || !picked) return;
+    if (!hasCategory && !hasPlatform) return;
     const pathname = (origem || "/") as "/";
-    router.navigate({ pathname, params: { categoria: open, estilos: picked.join(",") } } as Href);
+    // Vazio limpa o filtro que o catálogo tinha antes
+    router.navigate({
+      pathname,
+      params: {
+        categoria: hasCategory ? open : "",
+        estilos: hasCategory ? picked.join(",") : "",
+        plataforma: hasPlatform ? platformOpen : "",
+        plataformas: hasPlatform ? platformPicked.join(",") : "",
+      },
+    } as Href);
+  };
+
+  const cancel = () => {
+    setPicked(null);
+    setPlatformPicked(null);
   };
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   // Barra de Buscar/Cancelar sobe quando há algo marcado
   const slide = useRef(new Animated.Value(0)).current;
-  const showBar = picked !== null;
+  const showBar = hasCategory || hasPlatform;
   useEffect(() => {
     Animated.timing(slide, { toValue: showBar ? 1 : 0, duration: 180, useNativeDriver: true }).start();
   }, [showBar, slide]);
@@ -84,7 +138,19 @@ export default function CategoriesScreen() {
   const names = CATEGORIES.map((c) => c.name);
   for (let i = 0; i < names.length; i += COLUMNS) rows.push(names.slice(i, i + COLUMNS));
 
-  const summary = !open || !picked ? "" : picked.length === 0 ? `Todos de ${open}` : picked.length === 1 ? picked[0] : `${picked.length} subcategorias`;
+  const platformGroupName = PLATFORM_GROUPS.find((g) => g.code === platformOpen)?.name ?? "";
+  const summary = [
+    hasPlatform
+      ? platformPicked.length === 0
+        ? `Todos de ${platformGroupName}`
+        : platformPicked.length === 1
+          ? platformName(platformPicked[0])
+          : `${platformPicked.length} plataformas`
+      : "",
+    hasCategory ? (picked.length === 0 ? `Todos de ${open}` : picked.length === 1 ? picked[0] : `${picked.length} subcategorias`) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Screen>
@@ -96,8 +162,114 @@ export default function CategoriesScreen() {
           <Text style={{ fontSize: 12, color: colors.textSecondary, marginLeft: 4 }}>Voltar</Text>
         </TouchableOpacity>
 
+        {/* PLATAFORMAS — PC, Console e Celular abrem o painel com as plataformas. TEXTOS EDITÁVEIS */}
+        <Text style={[styles.title, { color: colors.textPrimary }]}>Plataformas</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Toque numa plataforma para escolher a loja ou o console.
+        </Text>
+        <View style={styles.row}>
+          {PLATFORM_GROUPS.map((group) => {
+            const active = platformOpen === group.code;
+            return (
+              <TouchableOpacity
+                key={group.code}
+                onPress={() => togglePlatformGroup(group.code)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: active }}
+                style={[
+                  styles.category,
+                  styles.platformGroup,
+                  {
+                    backgroundColor: active ? colors.inputBackground : colors.card,
+                    borderColor: active ? colors.accent : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons name={group.icon} size={20} color={active ? colors.accent : colors.textSecondary} />
+                <Text maxFontSizeMultiplier={1.3} style={[styles.categoryName, { color: colors.textPrimary }]}>
+                  {group.name}
+                </Text>
+                <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, color: colors.textSecondary }}>
+                  {plural(platformCounts.byGroup.get(group.code) ?? 0)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {platformOpen && (
+          <View style={[styles.panel, { backgroundColor: colors.inputBackground, borderColor: colors.accent }]}>
+            {/* TEXTO EDITÁVEL */}
+            <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 8 }}>
+              Escolha o que ver em {platformGroupName}
+            </Text>
+            <TouchableOpacity
+              onPress={pickAllPlatforms}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: platformPicked !== null && platformPicked.length === 0 }}
+              style={[
+                styles.all,
+                platformPicked !== null && platformPicked.length === 0
+                  ? { backgroundColor: colors.accent, borderColor: colors.accent }
+                  : { backgroundColor: colors.card, borderColor: colors.accent },
+              ]}
+            >
+              {platformPicked !== null && platformPicked.length === 0 && (
+                <Ionicons name="checkmark" size={14} color={colors.onAccent} />
+              )}
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={[
+                  styles.allText,
+                  { color: platformPicked !== null && platformPicked.length === 0 ? colors.onAccent : colors.accent },
+                ]}
+              >
+                {/* TEXTO EDITÁVEL */}
+                Todos de {platformGroupName}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  fontSize: 12,
+                  color: platformPicked !== null && platformPicked.length === 0 ? colors.onAccent : colors.accent,
+                }}
+              >
+                {platformCounts.byGroup.get(platformOpen) ?? 0}
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.subs}>
+              {(PLATFORM_GROUPS.find((g) => g.code === platformOpen)?.platforms ?? []).map((platform) => {
+                const on = !!platformPicked?.includes(platform.code);
+                return (
+                  <TouchableOpacity
+                    key={platform.code}
+                    onPress={() => togglePlatform(platform.code)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    style={[
+                      styles.sub,
+                      on
+                        ? { backgroundColor: colors.pillActive, borderColor: colors.pillActive }
+                        : { backgroundColor: colors.card, borderColor: colors.cardBorder },
+                    ]}
+                  >
+                    {on && <Ionicons name="checkmark" size={12} color={colors.pillTextActive} />}
+                    <Text maxFontSizeMultiplier={1.3} style={[styles.subText, { color: on ? colors.pillTextActive : colors.textPrimary }]}>
+                      {platform.name}
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 11, color: on ? colors.pillTextActive : colors.textSecondary }}>
+                      {platformCounts.byPlatform.get(platform.code) ?? 0}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
         {/* TEXTOS EDITÁVEIS */}
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Categorias</Text>
+        <Text style={[styles.title, styles.sectionGap, { color: colors.textPrimary }]}>Categorias</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           Toque numa categoria para ver as subcategorias.
         </Text>
@@ -235,7 +407,7 @@ export default function CategoriesScreen() {
           </View>
           {/* TEXTOS EDITÁVEIS */}
           <TouchableOpacity
-            onPress={() => setPicked(null)}
+            onPress={cancel}
             style={[styles.barButton, { borderColor: colors.cardBorder }]}
             accessibilityRole="button"
           >
@@ -276,6 +448,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
+  // Botões de plataforma: três na fileira, ícone em cima e nome embaixo
+  platformGroup: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
+  sectionGap: { marginTop: 12 },
   categoryName: { fontSize: 14, fontWeight: "700", paddingVertical: 1 },
   panel: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 8 },
   all: {

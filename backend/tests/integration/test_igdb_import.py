@@ -85,3 +85,45 @@ async def test_not_configured_is_400(client: AsyncClient, db_session: AsyncSessi
     resp = await client.post(f"{API}/games/igdb-import", json={"url": LINK}, headers=headers)
     assert resp.status_code == 400
     assert "not configured" in resp.text
+
+
+# ── Plataformas dos jogos que já estão no catálogo ───────
+
+
+async def test_platforms_from_igdb_for_a_saved_game(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _admin(client, db_session, "admin_plataformas_igdb")
+    resp = await client.post(
+        f"{API}/games", json={"title": "The Witcher 3", "igdb_id": 1942}, headers=headers
+    )
+    game_id = resp.json()["id"]
+    expected = ["steam", "gog", "playstation", "xbox", "switch"]
+
+    # simulação: mostra sem salvar
+    resp = await client.post(
+        f"{API}/games/{game_id}/igdb-platforms", params={"save": False}, headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"platforms": expected, "saved": False}
+    assert (await client.get(f"{API}/games/{game_id}")).json()["platforms"] == []
+
+    resp = await client.post(f"{API}/games/{game_id}/igdb-platforms", headers=headers)
+    assert resp.json() == {"platforms": expected, "saved": True}
+    assert (await client.get(f"{API}/games/{game_id}")).json()["platforms"] == expected
+
+
+async def test_platforms_from_igdb_errors(client: AsyncClient, db_session: AsyncSession) -> None:
+    headers = await _admin(client, db_session, "admin_plataformas_erros")
+    resp = await client.post(f"{API}/games", json={"title": "Sem IGDB"}, headers=headers)
+    game_id = resp.json()["id"]
+
+    resp = await client.post(f"{API}/games/{game_id}/igdb-platforms", headers=headers)
+    assert resp.status_code == 400  # jogo sem número do IGDB
+    missing = "00000000-0000-0000-0000-000000000000"
+    resp = await client.post(f"{API}/games/{missing}/igdb-platforms", headers=headers)
+    assert resp.status_code == 404
+
+    _, common = await register_and_login(client, "comum_plataformas")
+    resp = await client.post(f"{API}/games/{game_id}/igdb-platforms", headers=common)
+    assert resp.status_code == 403

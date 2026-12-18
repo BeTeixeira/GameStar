@@ -105,6 +105,7 @@ async def test_draft_is_filled_from_steam() -> None:
     assert draft.steam_app_id == HADES
     assert draft.title == "Hades"
     assert draft.genre == "Ação, Indie, RPG"
+    assert draft.platforms == ["steam"]  # veio da Steam: já marca a loja no filtro
     assert draft.developer == "Supergiant Games"
     assert draft.release_date == date(2020, 9, 17)
     assert draft.description == 'Desafie o deus dos mortos "Hades" neste roguelike.'

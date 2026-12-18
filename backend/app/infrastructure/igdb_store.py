@@ -27,7 +27,7 @@ GAME_FIELDS = (
     "name, slug, summary, first_release_date, game_type, genres.name,"
     " involved_companies.developer, involved_companies.company.name, cover.image_id,"
     " screenshots.image_id, external_games.uid, external_games.external_game_source,"
-    " themes.name, game_modes.name, player_perspectives.name"
+    " themes.name, game_modes.name, player_perspectives.name, platforms.platform_family"
 )
 
 _SLUG = re.compile(r"[a-z0-9-]+")

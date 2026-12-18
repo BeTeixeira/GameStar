@@ -1,6 +1,7 @@
 import html
 import logging
 import re
+import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -11,14 +12,16 @@ from app.domain.interfaces.igdb_store import (
     IgdbUnavailableError,
 )
 from app.domain.interfaces.steam_store import AbstractSteamStore, SteamUnavailableError
-from app.domain.schemas.game import MAX_SCREENSHOTS
+from app.domain.schemas.game import MAX_SCREENSHOTS, GameUpdate
 from app.domain.schemas.igdb_import import (
     SEARCH_TEXT_MAX_LENGTH,
     IgdbGameDraft,
+    IgdbPlatforms,
     IgdbSearchResult,
 )
 from app.infrastructure.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.services.igdb_categories import classify
+from app.services.igdb_platforms import platforms_from_igdb
 
 logger = logging.getLogger(__name__)
 
@@ -201,6 +204,7 @@ class IgdbImportService:
             genre=_genre(game),
             category=category,
             styles=styles,
+            platforms=platforms_from_igdb(game),
             developer=_developer(game),
             release_date=_date(game.get("first_release_date")),
             description=description,
@@ -212,6 +216,26 @@ class IgdbImportService:
         )
         logger.info("IGDB draft built: igdb_id=%s title=%s", igdb_id, title)
         return draft
+
+    async def platforms_for(self, game_id: uuid.UUID, *, save: bool) -> IgdbPlatforms:
+        """Plataformas de um jogo que já está no catálogo, pelo número dele no IGDB.
+        save=False só mostra (simulação do script de preenchimento)."""
+        game = await self._games.get_by_id(game_id)
+        if not game:
+            raise NotFoundError("Game", game_id)
+        if not game.igdb_id:
+            raise BadRequestError("Game is not linked to IGDB.")
+        store = self._configured_store()
+        try:
+            found = await store.get_game(game.igdb_id)
+        except IgdbUnavailableError as exc:
+            raise BadRequestError("IGDB is unavailable right now. Try again later.") from exc
+        if not found:
+            raise NotFoundError("IGDB game", game.igdb_id)
+        platforms = platforms_from_igdb(found)
+        if save:
+            await self._games.update(game, GameUpdate.model_validate({"platforms": platforms}))
+        return IgdbPlatforms(platforms=platforms, saved=save)
 
     async def _ensure_igdb_id_free(self, igdb_id: int) -> None:
         if await self._games.get_by_igdb_id(igdb_id):
