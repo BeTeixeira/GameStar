@@ -13,12 +13,18 @@ type Props = {
   name: string;
   label: string;
   onPress: () => void;
+  inline?: boolean; // site em tela larga: caixa acima dos comentários, sem a faixa do rodapé
 };
 
-export default function CommentComposerBar({ avatarUrl, avatarCrop, name, label, onPress }: Props) {
+export default function CommentComposerBar({ avatarUrl, avatarCrop, name, label, onPress, inline = false }: Props) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.bar, { backgroundColor: colors.headerBackground, borderColor: colors.cardBorder }]}>
+    <View
+      style={[
+        styles.bar,
+        inline ? styles.inline : { backgroundColor: colors.headerBackground, borderColor: colors.cardBorder },
+      ]}
+    >
       <Avatar avatarUrl={avatarUrl} crop={avatarCrop} name={name} size={32} />
       <TouchableOpacity
         onPress={onPress}
@@ -37,5 +43,6 @@ export default function CommentComposerBar({ avatarUrl, avatarCrop, name, label,
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  inline: { borderTopWidth: 0, paddingHorizontal: 0, paddingVertical: 0 },
   field: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
 });

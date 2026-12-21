@@ -5,6 +5,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ImageCrop } from "../types";
+import { useIsWide } from "../utils/useLayout";
 import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
 
 type Props = {
@@ -23,14 +24,16 @@ type Props = {
 export default function ImageAdjustModal({ visible, kind, uri, initialCrop, saving, onCancel, onSave, onRemove }: Props) {
   const { colors } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
+  const wide = useIsWide();
   const frame: Size = useMemo(() => {
     if (kind === "avatar") {
       const side = Math.min(screenWidth - 64, 280);
       return { width: side, height: side };
     }
-    const width = screenWidth - 32;
+    // No site em tela larga o quadro não passa de 560 px (senão o fundo 3:2 sai da tela)
+    const width = wide ? Math.min(screenWidth - 32, 560) : screenWidth - 32;
     return { width, height: width / BANNER_RATIO };
-  }, [kind, screenWidth]);
+  }, [kind, screenWidth, wide]);
 
   const [image, setImage] = useState<Size | null>(null);
   useEffect(() => setImage(null), [uri]);

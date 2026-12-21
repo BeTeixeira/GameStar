@@ -14,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import { loadFeedInvites, saveFeedInvites } from "../services/preferences";
 import { ApiFeedGameRating, ApiFeedInviteGame, ApiFeedPage, ApiReview, ReportReason } from "../types";
+import { useIsWide } from "../utils/useLayout";
 import { actionErrorMessage } from "../utils/errors";
 
 // ============================================================
@@ -38,6 +39,10 @@ export default function Feed() {
   const canComment = user?.isMuted !== true;
 
   const [height, setHeight] = useState(0);
+  // Site em tela larga: no lugar do deslizar estilo Reels (ruim com mouse), uma lista
+  // rolável de cartões com altura fixa, centralizada
+  const wide = useIsWide();
+  const cardHeight = wide ? Math.min(height - 2 * WIDE_GAP, WIDE_CARD_MAX_HEIGHT) : height;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [invites, setInvites] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -143,13 +148,13 @@ export default function Feed() {
   };
 
   const renderItem = ({ item }: { item: Entry }) => {
-    if (item.kind === "end") return <FeedEndCard height={height} />;
+    if (item.kind === "end") return <FeedEndCard height={cardHeight} />;
     if (item.kind === "invite")
       return (
         <FeedInviteCard
           game={item.game}
           gameRating={item.rating}
-          height={height}
+          height={cardHeight}
           onOpenGame={() => router.push(`/jogo/${item.game.id}`)}
         />
       );
@@ -158,7 +163,7 @@ export default function Feed() {
       <FeedReviewCard
         review={review}
         gameRating={item.rating}
-        height={height}
+        height={cardHeight}
         reported={reportedIds.includes(review.id)}
         canComment={canComment}
         onComment={() => setCommentTarget({ gameId: review.game_id, gameTitle: review.game_title ?? "Jogo" })}
@@ -200,12 +205,18 @@ export default function Feed() {
             data={entries}
             keyExtractor={(item) => item.key}
             renderItem={renderItem}
-            pagingEnabled
-            snapToInterval={height}
+            pagingEnabled={!wide}
+            snapToInterval={wide ? undefined : height}
             snapToAlignment="start"
-            decelerationRate="fast"
-            showsVerticalScrollIndicator={false}
-            getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
+            decelerationRate={wide ? "normal" : "fast"}
+            showsVerticalScrollIndicator={wide}
+            contentContainerStyle={wide ? styles.wideList : undefined}
+            CellRendererComponent={wide ? WideCell : undefined}
+            getItemLayout={(_, index) =>
+              wide
+                ? { length: cardHeight + WIDE_GAP, offset: WIDE_GAP + (cardHeight + WIDE_GAP) * index, index }
+                : { length: height, offset: height * index, index }
+            }
             onEndReached={loadMore}
             onEndReachedThreshold={2}
             windowSize={5}
@@ -259,7 +270,22 @@ export default function Feed() {
   );
 }
 
+// Site em tela larga: altura máxima de cada cartão e o espaço entre eles
+const WIDE_CARD_MAX_HEIGHT = 720;
+const WIDE_GAP = 20;
+
+// Cada cartão do feed no site: largura de celular, cantos arredondados, espaço embaixo
+function WideCell({ style, children, ...rest }: React.ComponentProps<typeof View>) {
+  return (
+    <View {...rest} style={[style, styles.wideCell]}>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  wideList: { paddingTop: WIDE_GAP },
+  wideCell: { width: "100%", maxWidth: 560, alignSelf: "center", marginBottom: WIDE_GAP, borderRadius: 16, overflow: "hidden" },
   header: {
     flexDirection: "row",
     alignItems: "center",
