@@ -17,7 +17,7 @@ import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
 import { useEffect, useState } from "react";
 import * as Font from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 initMonitoring();
 
@@ -40,6 +40,12 @@ function RootStack() {
   useEffect(() => {
     if (user) setThemeId(themeId ?? null);
   }, [user, themeId, setThemeId]);
+
+  // SITE (navegador): ao recarregar a página (F5), a conta ainda está voltando da API.
+  // Se o Stack montasse agora, as telas protegidas achariam que não há login e o
+  // endereço (ex.: /jogo/123) se perderia. Então o site espera a conta antes de montar
+  // as telas. No app (Android) nada muda: o Stack monta por baixo da tela de abertura.
+  if (Platform.OS === "web" && session === "restoring" && !user) return <SessionScreen />;
 
   return (
     <>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <!--
+      HTML DO SITE (só na versão web; o app Android não usa este arquivo).
+      viewport-fit=cover e as tags "apple-*" deixam o site pronto para o iPhone (tela cheia,
+      área segura do notch). Fica aqui, e não no app.json, para não mudar o fingerprint do APK.
+      Se o site passar a usar "web.output": "static", o mesmo conteúdo está em src/app/+html.tsx.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GameStar" />
+    <meta name="theme-color" content="#07040F" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background-color: #0b0718;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Ative o JavaScript para usar o GameStar.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

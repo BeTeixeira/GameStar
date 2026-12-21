@@ -6,6 +6,7 @@ import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationsContext";
 import Avatar from "./Avatar";
+import { useIsWide } from "../utils/useLayout";
 
 // ============================================================
 // BARRA SUPERIOR — aparece em todas as telas.
@@ -37,6 +38,9 @@ export default function TopBar() {
   // Todas as contas navegam pela barra de abas de baixo (BottomTabs); aqui só ficam
   // o nome do app (leva à home de cada tipo de conta) e atalhos extras de admin/especialista.
   const home = isAdmin ? "/admin" : isExpert ? "/especialista" : "/";
+  // No site em tela larga quem aparece é o WebHeader (dentro do <Screen>)
+  const wide = useIsWide();
+  if (wide) return null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.headerBackground, borderColor: colors.cardBorder }]}>

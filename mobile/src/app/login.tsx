@@ -8,6 +8,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   StyleSheet,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -69,7 +70,11 @@ export default function Login() {
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
         {/* Rolável: com o teclado aberto em telas pequenas, campos e botão continuam alcançáveis */}
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: formTop, paddingBottom: insets.bottom + 24 }]}
+          contentContainerStyle={[
+            styles.content,
+            Platform.OS === "web" && styles.webContent,
+            { paddingTop: formTop, paddingBottom: insets.bottom + 24 },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
         <View style={styles.brand}>
@@ -142,6 +147,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 24, gap: 10 },
+  // Só no site: o formulário não estica até as bordas numa tela larga
+  webContent: { width: "100%", maxWidth: 440, alignSelf: "center" },
   brand: { alignItems: "center", marginBottom: 28 },
   logo: { width: 112, height: 112 },
   brandName: { color: "#FFFFFF", fontSize: 28, fontWeight: "800", fontStyle: "italic", letterSpacing: 0.5, marginTop: 12 },
