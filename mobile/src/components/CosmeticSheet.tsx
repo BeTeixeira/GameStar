@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { useCosmetics } from "../context/CosmeticsContext";
 import { comboById, CosmeticItem, KIND_LABELS } from "../data/cosmeticItems";
 import { TEST_PHASE_FREE } from "../data/store";
@@ -27,6 +28,7 @@ export function useIsEquipped() {
 // Pop-up de um item: prévia grande, resgatar (grátis na fase de testes) e equipar ou tirar.
 export default function CosmeticSheet({ item, onClose }: Props) {
   const { colors } = useAppTheme();
+  const wide = useIsWide();
   const { isOwned, redeem, equip } = useCosmetics();
   const isEquipped = useIsEquipped();
   const [working, setWorking] = useState(false);
@@ -74,7 +76,7 @@ export default function CosmeticSheet({ item, onClose }: Props) {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fechar" />
-      <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={[styles.grabber, { backgroundColor: colors.accent }]} />
         <CosmeticPreview kind={item.kind} id={item.id} large />
 
@@ -126,6 +128,8 @@ export default function CosmeticSheet({ item, onClose }: Props) {
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 18, paddingBottom: 28 },
+  // Site em tela larga: caixa quadrada e menor, centralizada na parte de baixo da tela
+  sheetWide: { width: 460, maxWidth: "100%", alignSelf: "center", borderRadius: 18, borderBottomWidth: 1, marginBottom: 24 },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 14, opacity: 0.6 },
   name: { fontSize: 20, fontWeight: "800", marginTop: 14 },
   actions: { marginTop: 18, gap: 10 },

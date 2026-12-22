@@ -2,6 +2,7 @@ import React from "react";
 import { Modal, View, Text, TouchableOpacity, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { Badge } from "../data/badges";
 import BadgeImage from "./BadgeImage";
 import { MAX_SLOTS } from "../context/BadgesContext";
@@ -24,12 +25,13 @@ type Props = {
 // também oferece colocar/tirar do perfil.
 export default function BadgeSheet({ badge, owned, inProfile, slotsFull, onClose, onAdd, onRemove, onRedeem, redeeming }: Props) {
   const { colors } = useAppTheme();
+  const wide = useIsWide();
   if (!badge) return null;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fechar" />
-      <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={[styles.grabber, { backgroundColor: colors.cardBorder }]} />
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.head}>
@@ -125,6 +127,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: { maxHeight: "80%", borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
+  // Site em tela larga: caixa quadrada e menor, centralizada na parte de baixo da tela
+  sheetWide: { width: 460, maxWidth: "100%", alignSelf: "center", borderRadius: 18, borderBottomWidth: 1, marginBottom: 24 },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
   head: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 14 },
   headText: { flex: 1 },

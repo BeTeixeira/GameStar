@@ -28,6 +28,7 @@ import { useLayout } from "../../utils/useLayout";
 import { useGames } from "../../context/GamesContext";
 import ProfileHero from "../../components/ProfileHero";
 import ProfileHeroButton from "../../components/ProfileHeroButton";
+import { MAX_FEATURED } from "../../components/FeaturedGames";
 import { showcaseGames } from "../../utils/profileShowcase";
 // PERFIL PÚBLICO — rota "/perfil-publico/{id}".
 // Aberta ao tocar no nome de qualquer usuário (comentários, amigos, seguindo, moderação).
@@ -116,7 +117,8 @@ function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | 
   const wide = screenLayout !== "phone";
   const { getGame } = useGames();
   const showcase = useMemo(
-    () => showcaseGames(getGame, profile?.featured_game_ids ?? [], ratings, library),
+    // os favoritos da pessoa primeiro; sem favoritos, completa com notas e listas (até 6)
+    () => showcaseGames(getGame, profile?.featured_game_ids ?? [], ratings, library, MAX_FEATURED),
     [getGame, profile?.featured_game_ids, ratings, library]
   );
 

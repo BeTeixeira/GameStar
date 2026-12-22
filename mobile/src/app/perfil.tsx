@@ -15,13 +15,13 @@ import { useAppTheme } from "../theme/ThemeContext";
 import { ProfileImage, useAuth } from "../context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
 import { ApiError, LocalFile, api, mediaUrl } from "../services/api";
-import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, ImageCrop } from "../types";
+import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, Game, ImageCrop } from "../types";
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
 import AvatarWithBorder from "../components/AvatarWithBorder";
 import StyledName from "../components/StyledName";
-import FeaturedGames from "../components/FeaturedGames";
+import FeaturedGames, { MAX_FEATURED } from "../components/FeaturedGames";
 import FeaturedPicker from "../components/FeaturedPicker";
 import { listBadge } from "../data/profileLists";
 import { THEMES } from "../data/temas";
@@ -40,7 +40,7 @@ import { useLayout } from "../utils/useLayout";
 import { useGames } from "../context/GamesContext";
 import ProfileHero from "../components/ProfileHero";
 import ProfileHeroButton from "../components/ProfileHeroButton";
-import { memberSince, showcaseGames } from "../utils/profileShowcase";
+import { memberSince } from "../utils/profileShowcase";
 
 // Tela de perfil — rota "/perfil". Cabeçalho (fundo, foto, estatísticas) +
 // edição da conta. Tudo é salvo na API em /api/v1/users/me.
@@ -231,9 +231,10 @@ export default function Perfil() {
   const columnY = useRef(0);
   const personalDataY = useRef(0);
   const myRatings = useMemo(() => new Map(myReviews.map((r) => [r.gameId, r.rating])), [myReviews]);
-  const showcase = useMemo(
-    () => showcaseGames(getGame, user?.featuredGameIds ?? [], myRatings, statuses),
-    [getGame, user?.featuredGameIds, myRatings, statuses]
+  // Site: só os favoritos que a pessoa escolheu (até 6); as casas que faltam viram "+ Adicionar"
+  const favorites = useMemo(
+    () => (user?.featuredGameIds ?? []).map((id) => getGame(id)).filter((g): g is Game => !!g).slice(0, MAX_FEATURED),
+    [getGame, user?.featuredGameIds]
   );
 
   if (!user) return null;
@@ -474,7 +475,8 @@ export default function Perfil() {
                 />
               </>
             }
-            featured={showcase}
+            featured={favorites}
+            addSlots={MAX_FEATURED - favorites.length}
             statuses={statuses}
             ratingFor={(gameId) => myRatings.get(gameId)}
             onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}

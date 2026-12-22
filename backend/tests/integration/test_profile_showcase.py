@@ -79,11 +79,23 @@ async def test_featured_games_can_be_cleared(client: AsyncClient, db_session: As
     assert resp.json()["featured_game_ids"] == []
 
 
-async def test_more_than_three_featured_games_is_rejected(
+async def test_six_featured_games_are_accepted(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     owner = await _user(client)
-    games = await _games(client, db_session, 4)
+    games = await _games(client, db_session, 6)
+
+    resp = await client.put(f"{API}/users/me/featured", json={"game_ids": games}, headers=owner[2])
+
+    assert resp.status_code == 200
+    assert resp.json()["featured_game_ids"] == games
+
+
+async def test_more_than_six_featured_games_is_rejected(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await _user(client)
+    games = await _games(client, db_session, 7)
 
     resp = await client.put(f"{API}/users/me/featured", json={"game_ids": games}, headers=owner[2])
 

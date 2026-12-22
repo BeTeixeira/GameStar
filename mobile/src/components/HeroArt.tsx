@@ -10,6 +10,9 @@ type Props = {
   game: Pick<Game, "steamAppId" | "screenshots" | "image">;
   // "bottom": escurece embaixo (página do jogo); "left": escurece à esquerda (destaque do catálogo)
   fade?: "bottom" | "left";
+  // "whole": a arte aparece inteira e centralizada (sem zoom), com a mesma imagem
+  // desfocada preenchendo as laterais. Usado no destaque do catálogo.
+  fit?: "cover" | "whole";
 };
 
 // ============================================================
@@ -17,7 +20,7 @@ type Props = {
 // Tenta a arte da Steam, depois a primeira foto; se nenhuma carregar, mostra a capa
 // desfocada (o visual do topo do jogo no app). Veja src/utils/heroArt.ts.
 // ============================================================
-export default function HeroArt({ game, fade = "bottom" }: Props) {
+export default function HeroArt({ game, fade = "bottom", fit = "cover" }: Props) {
   const { colors } = useAppTheme();
   const candidates = heroCandidates(game);
   const key = candidates.join("|");
@@ -36,7 +39,20 @@ export default function HeroArt({ game, fade = "bottom" }: Props) {
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} pointerEvents="none">
-      {uri ? (
+      {uri && fit === "whole" ? (
+        <>
+          <Image key={`${uri}-blur`} source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={24} />
+          <Image
+            key={uri}
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            contentPosition="center"
+            transition={200}
+            onError={() => setIndex((i) => i + 1)}
+          />
+        </>
+      ) : uri ? (
         <Image
           key={uri}
           source={{ uri }}

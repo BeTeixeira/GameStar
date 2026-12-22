@@ -24,7 +24,7 @@ const normalize = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-// EDITAR DESTAQUES — casas 1º, 2º e 3º; "x" tira; setas mudam a ordem.
+// EDITAR FAVORITOS — casas 1º a 6º; "x" tira; setas mudam a ordem.
 // A busca mostra primeiro os jogos da sua lista; digitando, procura no catálogo inteiro.
 export default function FeaturedPicker({ visible, initial, saving, error, onCancel, onSave }: Props) {
   const { colors } = useAppTheme();
@@ -62,11 +62,11 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
             <Ionicons name="close" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
           {/* TEXTO EDITÁVEL */}
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Jogos em destaque</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>Jogos favoritos</Text>
           <View style={{ width: 24 }} />
         </View>
 
-        {/* CASAS 1º, 2º, 3º */}
+        {/* CASAS 1º A 6º */}
         <View style={styles.slots}>
           {Array.from({ length: MAX_FEATURED }, (_, index) => {
             const game = picked[index] ? getGame(picked[index]) : undefined;
@@ -157,8 +157,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, paddingTop: 40 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   title: { fontSize: 17, fontWeight: "700" },
-  slots: { flexDirection: "row", gap: 8, marginBottom: 14 },
-  slot: { flex: 1, borderRadius: 12, borderWidth: 1, padding: 8, alignItems: "center", gap: 4 },
+  // 6 casas em 2 linhas de 3
+  slots: { flexDirection: "row", flexWrap: "wrap", columnGap: "3%", rowGap: 8, marginBottom: 14 },
+  slot: { width: "31%", borderRadius: 12, borderWidth: 1, padding: 8, alignItems: "center", gap: 4 },
   position: { fontSize: 12, fontWeight: "800" },
   slotCover: { width: "70%", aspectRatio: 2 / 3, borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   slotName: { fontSize: 11, textAlign: "center", minHeight: 28 },

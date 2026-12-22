@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanima
 import { useAppTheme } from "../theme/ThemeContext";
 import { ImageCrop } from "../types";
 import { useIsWide } from "../utils/useLayout";
-import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
+import { BANNER_RATIO, WEB_BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
 
 type Props = {
   visible: boolean;
@@ -31,8 +31,13 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
       const side = Math.min(screenWidth - 64, 280);
       return { width: side, height: side };
     }
-    // No site em tela larga o quadro não passa de 720 px (senão o fundo 3:2 sai da tela)
-    const width = wide ? Math.min(screenWidth - 32, 720) : screenWidth - 32;
+    // No site em tela larga o quadro tem o formato largo do fundo do perfil no site (4:1),
+    // para a pessoa ver exatamente o corte que vai aparecer
+    if (wide) {
+      const width = Math.min(screenWidth - 48, 960);
+      return { width, height: width / WEB_BANNER_RATIO };
+    }
+    const width = screenWidth - 32;
     return { width, height: width / BANNER_RATIO };
   }, [kind, screenWidth, wide]);
 
@@ -46,7 +51,10 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
   const start = useSharedValue({ zoom: 1, tx: 0, ty: 0 });
 
   const cover = image ? Math.max(frame.width / image.width, frame.height / image.height) : 1;
-  const lowest = image ? minZoom(frame, image) : 1;
+  // No site a imagem sempre preenche o quadro (sem sobrar espaço vazio): o ajuste escolhe
+  // onde cortar (arrastando) e quanto aproximar
+  const web = Platform.OS === "web";
+  const lowest = image ? (web ? 1 : minZoom(frame, image)) : 1;
   const imgW = image?.width ?? frame.width;
   const imgH = image?.height ?? frame.height;
 
@@ -116,6 +124,10 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
     clampOffsets();
   }
   const frameRef = useRef<View>(null);
+  // Site: arrastar com o mouse move a imagem dentro do quadro
+  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const clampRef = useRef(clampOffsets);
+  clampRef.current = clampOffsets;
   const zoomByRef = useRef(zoomBy);
   zoomByRef.current = zoomBy;
   useEffect(() => {
@@ -126,9 +138,35 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
       e.preventDefault();
       zoomByRef.current(e.deltaY < 0 ? 1.08 : 1 / 1.08);
     };
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragRef.current = { x: e.clientX, y: e.clientY, tx: tx.value, ty: ty.value };
+      node.style.cursor = "grabbing";
+    };
+    const onMove = (e: MouseEvent) => {
+      const start = dragRef.current;
+      if (!start) return;
+      tx.value = start.tx + (e.clientX - start.x);
+      ty.value = start.ty + (e.clientY - start.y);
+      clampRef.current();
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      node.style.cursor = "grab";
+    };
+    node.style.cursor = "grab";
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
-  }, [visible, image]);
+    node.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [visible, image, tx, ty]);
 
   function reset() {
     zoom.value = 1;
@@ -148,11 +186,11 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
         </Text>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
           {Platform.OS === "web"
-            ? "Arraste para mover. Use a rodinha do mouse ou os botões − e + para aproximar ou afastar."
+            ? "Arraste a imagem para escolher o corte. Use a rodinha do mouse ou os botões − e + para aproximar ou afastar."
             : "Arraste para mover e use dois dedos para aproximar ou afastar."}
         </Text>
 
-        <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
+        <MaybeGestures enabled={!web} gesture={Gesture.Simultaneous(pan, pinch)}>
           <View
             ref={frameRef}
             style={[
@@ -178,7 +216,7 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
             )}
             {!image && <ActivityIndicator color={colors.accent} />}
           </View>
-        </GestureDetector>
+        </MaybeGestures>
 
         <View style={styles.tools}>
           {Platform.OS === "web" && (
@@ -239,6 +277,12 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
       </GestureHandlerRootView>
     </Modal>
   );
+}
+
+// No celular os gestos (arrastar e pinça) vêm do gesture-handler; no site o arrasto e a
+// rodinha do mouse são tratados direto na página (acima), sem o detector de gestos.
+function MaybeGestures({ enabled, gesture, children }: { enabled: boolean; gesture: ReturnType<typeof Gesture.Simultaneous>; children: React.ReactElement }) {
+  return enabled ? <GestureDetector gesture={gesture}>{children}</GestureDetector> : children;
 }
 
 const styles = StyleSheet.create({

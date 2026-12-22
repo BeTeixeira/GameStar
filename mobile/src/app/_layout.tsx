@@ -15,6 +15,7 @@ import { ShareReviewProvider } from "../context/ShareReviewContext";
 import SessionScreen from "../components/SessionScreen";
 import PageSkeleton from "../components/PageSkeleton";
 import { useWebThemeVars } from "../utils/webTheme";
+import { themeById, themeColors } from "../theme/themes";
 import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
 import { useEffect, useState } from "react";
 import * as Font from "expo-font";
@@ -37,7 +38,9 @@ function RootStack() {
   const { user, session, isAdmin, isExpert, canModerate } = useAuth();
 
   useEffect(() => identifyUser(user?.id ?? null), [user?.id]);
-  useWebThemeVars(colors);
+  // Site: sem login (página inicial, entrar, criar conta) a barra de rolagem e o fundo
+  // usam as cores padrão do app; com login, as do tema da pessoa
+  useWebThemeVars(user ? colors : themeColors(themeById(null)));
   // Tema do app = o que a pessoa equipou na conta (sem login, fica o último usado no aparelho)
   const themeId = user?.themeId;
   useEffect(() => {

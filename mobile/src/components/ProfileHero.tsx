@@ -1,9 +1,10 @@
 import React from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, useWindowDimensions } from "react-native";
+import { WEB_BANNER_RATIO } from "../utils/crop";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
 import { Game, ImageCrop, LibraryStatus } from "../types";
-import { Layout, WEB_CONTENT_MAX_WIDTH } from "../utils/useLayout";
+import { WebPressState, Layout, WEB_CONTENT_MAX_WIDTH } from "../utils/useLayout";
 import StarBackground from "./StarBackground";
 import CroppedImage from "./CroppedImage";
 import AvatarWithBorder from "./AvatarWithBorder";
@@ -31,7 +32,8 @@ type Props = {
   badges: string[]; // ids das badges equipadas
   stats: { value: number | string; label: string }[];
   actions?: React.ReactNode; // botões à direita dos números
-  featured: Game[]; // até 9 capas em "Em destaque"
+  featured: Game[]; // jogos favoritos (até 6)
+  addSlots?: number; // só no próprio perfil: casas "+ Adicionar" que faltam para os 6 favoritos
   statuses: Record<string, LibraryStatus>;
   ratingFor: (gameId: string) => number | undefined;
   onOpenGame: (gameId: string) => void;
@@ -51,13 +53,23 @@ export default function ProfileHero(props: Props) {
   const { layout, featured, statuses, ratingFor, onOpenGame } = props;
   const columns = layout === "desktop" ? 9 : 5;
   const avatarSize = layout === "desktop" ? 136 : 112;
+  const { width: bannerWidth } = useWindowDimensions();
   const shown = featured.slice(0, columns);
 
   return (
     <View>
       {/* BANNER */}
-      <View style={[styles.banner, { height: layout === "desktop" ? 340 : 280 }]}>
-        {props.bannerUri ? <CroppedImage uri={props.bannerUri} crop={props.bannerCrop} /> : <StarBackground />}
+      {/* faixa no formato 4:1 (o mesmo do "Ajustar fundo" no site), entre 200 e 380 px de altura */}
+      <View style={[styles.banner, { height: Math.max(200, Math.min(380, bannerWidth / WEB_BANNER_RATIO)) }]}>
+        {props.bannerUri ? (
+          // No site o fundo sempre preenche a faixa (zoom mínimo 1): sem laterais vazias
+          <CroppedImage
+            uri={props.bannerUri}
+            crop={props.bannerCrop ? { ...props.bannerCrop, zoom: Math.max(1, props.bannerCrop.zoom) } : null}
+          />
+        ) : (
+          <StarBackground />
+        )}
         {props.uploading === "banner" && <ActivityIndicator color="#FFFFFF" style={styles.spinner} />}
         {props.onChangeBanner && (
           <View style={styles.inner}>
@@ -158,19 +170,20 @@ export default function ProfileHero(props: Props) {
         </View>
 
         {/* EM DESTAQUE */}
+        {/* JOGOS FAVORITOS */}
         {(shown.length > 0 || props.onEditFeatured) && (
           <View style={styles.featured}>
             <View style={styles.featuredHead}>
               {/* TEXTO EDITÁVEL */}
-              <Text style={[styles.featuredTitle, { color: colors.textPrimary }]}>Em destaque</Text>
+              <Text style={[styles.featuredTitle, { color: colors.textPrimary }]}>Jogos favoritos</Text>
               {props.onEditFeatured && (
                 <Pressable onPress={props.onEditFeatured} accessibilityRole="button">
                   <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600" }}>Editar</Text>
                 </Pressable>
               )}
             </View>
-            {shown.length === 0 ? (
-              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Escolha até 3 jogos para mostrar aqui.</Text>
+            {shown.length === 0 && !props.addSlots ? (
+              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Escolha até 6 jogos favoritos para mostrar aqui.</Text>
             ) : (
               <View style={styles.covers}>
                 {shown.map((g) => (
@@ -182,7 +195,25 @@ export default function ProfileHero(props: Props) {
                     onPress={() => onOpenGame(g.id)}
                   />
                 ))}
-                {Array.from({ length: columns - shown.length }, (_, i) => (
+                {/* casas vazias com "+": abrem a escolha dos favoritos */}
+                {Array.from({ length: Math.min(props.addSlots ?? 0, columns - shown.length) }, (_, i) => (
+                  <Pressable
+                    key={`add-${i}`}
+                    onPress={props.onEditFeatured}
+                    style={{ flex: 1 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Adicionar jogo favorito"
+                  >
+                    {({ hovered }: WebPressState) => (
+                      <View style={[styles.addCover, { borderColor: hovered ? colors.accent : colors.cardBorder }]}>
+                        <Ionicons name="add" size={26} color={colors.accent} />
+                        {/* TEXTO EDITÁVEL */}
+                        <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>Adicionar</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                ))}
+                {Array.from({ length: Math.max(0, columns - shown.length - (props.addSlots ?? 0)) }, (_, i) => (
                   <View key={`blank-${i}`} style={{ flex: 1 }} />
                 ))}
               </View>
@@ -222,6 +253,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  addCover: { width: "100%", aspectRatio: 2 / 3, borderRadius: 8, borderWidth: 1, borderStyle: "dashed", alignItems: "center", justifyContent: "center", gap: 2 },
   adjustBadge: { right: undefined, left: 4 },
   noOutline: { outlineStyle: "none" } as object,
   nameBlock: { flex: 1, paddingTop: 10, gap: 4 },

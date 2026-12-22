@@ -15,6 +15,7 @@ import { CosmeticItem, cosmeticItems } from "../data/cosmeticItems";
 import StoreCosmeticCard from "../components/StoreCosmeticCard";
 import CosmeticSheet, { useIsEquipped } from "../components/CosmeticSheet";
 import { BADGES, Badge } from "../data/badges";
+import { useLayout } from "../utils/useLayout";
 import { ALL_CATEGORIES, BADGE_CATEGORIES, STORE_SECTIONS, StoreSection, TEST_PHASE_FREE } from "../data/store";
 
 // LOJA — rota "/loja" (aba "Loja" da barra de baixo).
@@ -35,7 +36,8 @@ export default function Loja() {
     [category]
   );
   // Grade de 2 colunas: com quantidade ímpar, um espaço vazio mantém o último card na largura certa.
-  const cells: (Badge | null)[] = visible.length % 2 === 1 ? [...visible, null] : visible;
+  const columns = useStoreColumns();
+  const cells = padCells<Badge>(visible, columns);
   const open: Badge | null = openId ? BADGES.find((badge) => badge.id === openId) ?? null : null;
   const freeSlot = slots.indexOf(null);
   const sectionInfo = STORE_SECTIONS.find((item) => item.value === section);
@@ -101,7 +103,8 @@ export default function Loja() {
             <FlatList
               data={cells}
               keyExtractor={(badge, index) => badge?.id ?? `empty-${index}`}
-              numColumns={2}
+              numColumns={columns}
+              key={columns}
               columnWrapperStyle={styles.column}
               contentContainerStyle={styles.grid}
               ListHeaderComponent={
@@ -170,7 +173,8 @@ function CosmeticSection({ kind }: { kind: CosmeticKind }) {
   const isEquipped = useIsEquipped();
   const [open, setOpen] = useState<CosmeticItem | null>(null);
   const items = useMemo(() => cosmeticItems(kind), [kind]);
-  const cells: (CosmeticItem | null)[] = items.length % 2 === 1 ? [...items, null] : items;
+  const columns = useStoreColumns();
+  const cells = padCells<CosmeticItem>(items, columns);
   const ownedCount = items.filter((item) => isOwned(item.kind, item.id, item.tier)).length;
 
   if (!loaded) return <ActivityIndicator color={colors.accent} style={{ marginTop: 32, flex: 1 }} />;
@@ -181,7 +185,8 @@ function CosmeticSection({ kind }: { kind: CosmeticKind }) {
         style={{ flex: 1 }}
         data={cells}
         keyExtractor={(item, index) => item?.id ?? `empty-${index}`}
-        numColumns={2}
+        numColumns={columns}
+        key={columns}
         columnWrapperStyle={styles.column}
         contentContainerStyle={[styles.grid, { paddingTop: 12 }]}
         ListHeaderComponent={
@@ -229,6 +234,18 @@ function InDevelopment({ label }: { label: string }) {
       </View>
     </View>
   );
+}
+
+// Colunas da grade da loja: 2 no celular; no site, cartões menores para caber mais
+function useStoreColumns() {
+  const layout = useLayout();
+  return layout === "desktop" ? 5 : layout === "tablet" ? 4 : 2;
+}
+
+// Completa a última linha com casas vazias (o FlatList em colunas estica a sobra)
+function padCells<T>(items: T[], columns: number): (T | null)[] {
+  const blanks = (columns - (items.length % columns)) % columns;
+  return [...items, ...Array.from({ length: blanks }, () => null)];
 }
 
 const styles = StyleSheet.create({

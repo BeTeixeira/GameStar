@@ -30,7 +30,7 @@ export default function HeroSpotlight({ game, friends, inList, onPlayLater, onOp
 
   return (
     <Pressable onPress={onOpen} style={[styles.card, { height, borderColor: colors.cardBorder }]} accessibilityRole="link">
-      <HeroArt game={game} fade="left" />
+      <HeroArt game={game} fade="left" fit="whole" />
       <View style={styles.body}>
         {friendCount > 0 && friends && (
           <View style={styles.friendsRow}>

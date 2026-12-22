@@ -32,6 +32,16 @@
         flex: 1;
       }
 
+      /* Sem o retângulo branco de foco depois de clicar; quem navega pelo teclado (Tab)
+         continua vendo um contorno, na cor do tema */
+      *:focus {
+        outline: none;
+      }
+      *:focus-visible {
+        outline: 2px solid var(--gs-accent, #9558f2);
+        outline-offset: 2px;
+      }
+
       /* Barra de rolagem do site: fina, na cor do tema (as variáveis --gs-* são
          atualizadas pelo app quando o tema muda, em src/utils/webTheme.ts) */
       * {

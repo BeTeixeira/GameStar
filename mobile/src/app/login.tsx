@@ -14,13 +14,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import StarBackground, { useStarLayout } from "../components/StarBackground";
-import { useAppTheme } from "../theme/ThemeContext";
+import { ThemeOverride, useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { registerConflictMessage, registerFormError } from "../utils/validation";
 
 // Tela de login / cadastro. Usa POST /api/v1/auth/token e POST /api/v1/users.
 // Depois do login o _layout.tsx troca automaticamente para o catálogo.
-export default function Login() {
+function LoginContent() {
   const { colors } = useAppTheme();
   const { login, register, sessionNotice } = useAuth();
   const insets = useSafeAreaInsets();
@@ -184,3 +184,13 @@ const styles = StyleSheet.create({
   button: { borderRadius: 8, paddingVertical: 12, alignItems: "center", marginTop: 4 },
   buttonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
 });
+
+// Tela de entrada com as cores fixas do GameStar: o tema escolhido na loja não vale aqui
+// (quem saiu da conta ou ainda não entrou vê sempre o visual padrão do app)
+export default function Login() {
+  return (
+    <ThemeOverride themeId={null}>
+      <LoginContent />
+    </ThemeOverride>
+  );
+}

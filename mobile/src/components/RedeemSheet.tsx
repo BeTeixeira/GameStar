@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Modal, View, Text, TouchableOpacity, Pressable, StyleSheet, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { Badge } from "../data/badges";
 import { TEST_PHASE_FREE } from "../data/store";
 import BadgeImage from "./BadgeImage";
@@ -22,6 +23,7 @@ type Step = "idle" | "working" | "done" | "error";
 // Pop-up da Loja: confirma o resgate da badge e, depois, oferece equipar no perfil.
 export default function RedeemSheet({ badge, owned, equipped, slotsFull, onClose, onRedeem, onEquip, onManage }: Props) {
   const { colors } = useAppTheme();
+  const wide = useIsWide();
   const [step, setStep] = useState<Step>("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -50,7 +52,7 @@ export default function RedeemSheet({ badge, owned, equipped, slotsFull, onClose
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fechar" />
-      <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={[styles.grabber, { backgroundColor: colors.accent }]} />
 
         <View style={styles.head}>
@@ -166,6 +168,8 @@ function SecondaryButton({ label, onPress }: { label: string; onPress: () => voi
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 24 },
+  // Site em tela larga: caixa quadrada e menor, centralizada na parte de baixo da tela
+  sheetWide: { width: 460, maxWidth: "100%", alignSelf: "center", borderRadius: 18, borderBottomWidth: 1, marginBottom: 24 },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginBottom: 16 },
   head: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 12 },
   imageBox: { width: 80, height: 80, borderRadius: 16, alignItems: "center", justifyContent: "center" },

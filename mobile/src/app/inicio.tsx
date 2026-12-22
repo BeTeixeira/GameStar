@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import StarField from "../components/StarField";
-import { useAppTheme } from "../theme/ThemeContext";
+import { ThemeOverride, useAppTheme } from "../theme/ThemeContext";
 import { useLayout, WebPressState } from "../utils/useLayout";
 
 // ============================================================
@@ -30,7 +30,7 @@ const FEATURES: { icon: keyof typeof Ionicons.glyphMap; title: string; text: str
   { icon: "sparkles-outline", title: "Perfil com a sua cara", text: "Fundo, foto, badges e temas para deixar o perfil do seu jeito." },
 ];
 
-export default function Inicio() {
+function InicioContent() {
   const { colors } = useAppTheme();
   const router = useRouter();
   const layout = useLayout();
@@ -356,3 +356,13 @@ const styles = StyleSheet.create({
   featureText: { fontSize: 13, lineHeight: 19 },
   footer: { fontSize: 12, textAlign: "center", marginTop: 40 },
 });
+
+// Tela de entrada com as cores fixas do GameStar: o tema escolhido na loja não vale aqui
+// (quem saiu da conta ou ainda não entrou vê sempre o visual padrão do app)
+export default function Inicio() {
+  return (
+    <ThemeOverride themeId={null}>
+      <InicioContent />
+    </ThemeOverride>
+  );
+}

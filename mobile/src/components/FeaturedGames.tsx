@@ -5,7 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useGames } from "../context/GamesContext";
 
-export const MAX_FEATURED = 3;
+// Jogos favoritos do perfil (a API aceita até 6 desde a versão web)
+export const MAX_FEATURED = 6;
 
 type Props = {
   gameIds: string[];
@@ -15,7 +16,7 @@ type Props = {
   onEdit?: () => void; // só no próprio perfil: mostra "Editar" e as casas vazias
 };
 
-// EM DESTAQUE — até 3 jogos escolhidos pelo dono, com a capa no formato do jogo (2:3).
+// JOGOS FAVORITOS ("Em destaque") — até 6 jogos escolhidos pelo dono, em linhas de 3, com a capa no formato do jogo (2:3).
 // Para os outros, sem destaques o bloco não aparece.
 export default function FeaturedGames({ gameIds, badgeFor, onOpenGame, onEdit }: Props) {
   const { colors } = useAppTheme();
@@ -80,8 +81,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   title: { fontSize: 14, fontWeight: "700" },
   edit: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 2 },
-  row: { flexDirection: "row", gap: 10 },
-  cell: { flex: 1, maxWidth: "33%" },
+  row: { flexDirection: "row", flexWrap: "wrap", columnGap: "3.5%", rowGap: 12 },
+  cell: { width: "31%" },
   cover: { aspectRatio: 2 / 3, borderRadius: 10, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   emptyCover: { borderStyle: "dashed", gap: 2 },
   name: { fontSize: 12, fontWeight: "600", marginTop: 6, lineHeight: 15 },
