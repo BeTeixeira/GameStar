@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -30,8 +31,8 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
       const side = Math.min(screenWidth - 64, 280);
       return { width: side, height: side };
     }
-    // No site em tela larga o quadro não passa de 560 px (senão o fundo 3:2 sai da tela)
-    const width = wide ? Math.min(screenWidth - 32, 560) : screenWidth - 32;
+    // No site em tela larga o quadro não passa de 720 px (senão o fundo 3:2 sai da tela)
+    const width = wide ? Math.min(screenWidth - 32, 720) : screenWidth - 32;
     return { width, height: width / BANNER_RATIO };
   }, [kind, screenWidth, wide]);
 
@@ -108,6 +109,27 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
     onSave(roundCrop({ x, y, zoom: z }));
   }
 
+  // Site: zoom pelos botões − + e pela rodinha do mouse (no computador não há "dois dedos")
+  function zoomBy(factor: number) {
+    if (!image) return;
+    zoom.value = Math.min(CROP_ZOOM_MAX, Math.max(lowest, zoom.value * factor));
+    clampOffsets();
+  }
+  const frameRef = useRef<View>(null);
+  const zoomByRef = useRef(zoomBy);
+  zoomByRef.current = zoomBy;
+  useEffect(() => {
+    if (Platform.OS !== "web" || !visible) return;
+    const node = frameRef.current as unknown as HTMLElement | null;
+    if (!node?.addEventListener) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomByRef.current(e.deltaY < 0 ? 1.08 : 1 / 1.08);
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [visible, image]);
+
   function reset() {
     zoom.value = 1;
     tx.value = 0;
@@ -125,11 +147,14 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
           {kind === "avatar" ? "Ajustar foto" : "Ajustar fundo"}
         </Text>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Arraste para mover e use dois dedos para aproximar ou afastar.
+          {Platform.OS === "web"
+            ? "Arraste para mover. Use a rodinha do mouse ou os botões − e + para aproximar ou afastar."
+            : "Arraste para mover e use dois dedos para aproximar ou afastar."}
         </Text>
 
         <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
           <View
+            ref={frameRef}
             style={[
               styles.frame,
               frameShape,
@@ -155,12 +180,34 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
           </View>
         </GestureDetector>
 
-        <TouchableOpacity onPress={reset} hitSlop={8} style={styles.reset} disabled={!image}>
-          {/* TEXTO EDITÁVEL */}
-          <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>Centralizar</Text>
-        </TouchableOpacity>
+        <View style={styles.tools}>
+          {Platform.OS === "web" && (
+            <TouchableOpacity
+              onPress={() => zoomBy(1 / 1.2)}
+              disabled={!image}
+              style={[styles.zoomButton, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
+              accessibilityLabel="Afastar"
+            >
+              <Ionicons name="remove" size={18} color={colors.textPrimary} />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={reset} hitSlop={8} style={styles.reset} disabled={!image}>
+            {/* TEXTO EDITÁVEL */}
+            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>Centralizar</Text>
+          </TouchableOpacity>
+          {Platform.OS === "web" && (
+            <TouchableOpacity
+              onPress={() => zoomBy(1.2)}
+              disabled={!image}
+              style={[styles.zoomButton, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
+              accessibilityLabel="Aproximar"
+            >
+              <Ionicons name="add" size={18} color={colors.textPrimary} />
+            </TouchableOpacity>
+          )}
+        </View>
 
-        <View style={styles.buttons}>
+        <View style={[styles.buttons, wide && { width: frame.width, alignSelf: "center" }]}>
           <TouchableOpacity
             onPress={onCancel}
             disabled={saving}
@@ -199,7 +246,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700", marginBottom: 6 },
   hint: { fontSize: 12, textAlign: "center", marginBottom: 20, lineHeight: 17 },
   frame: { overflow: "hidden", borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  reset: { marginTop: 14, paddingVertical: 4 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 14 },
+  reset: { paddingVertical: 4 },
+  zoomButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   buttons: { flexDirection: "row", gap: 12, marginTop: 24, alignSelf: "stretch" },
   button: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingVertical: 12 },
   remove: { marginTop: 18, paddingVertical: 4 },

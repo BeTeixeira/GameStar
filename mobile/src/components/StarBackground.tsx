@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
+import StarField from "./StarField";
 
 // ============================================================
 // FUNDO DE ESTRELAS — usado na tela de login/cadastro.
@@ -24,7 +25,15 @@ export function useStarLayout() {
 export default function StarBackground() {
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: BASE_COLOR }]} pointerEvents="none">
-      <Image source={require("../../assets/login-bg.jpg")} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {/* Estrelas desenhadas por baixo: no site a imagem pode demorar a chegar */}
+      <StarField />
+      <Image
+        source={require("../../assets/login-bg.jpg")}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        priority="high"
+        transition={250}
+      />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { ThemeOverride, useAppTheme } from "../../theme/ThemeContext";
 import { useGames } from "../../context/GamesContext";
 import { ApiError, api } from "../../services/api";
 import { Game, LibraryStatus } from "../../types";
+import { Layout, useLayout } from "../../utils/useLayout";
 import { PROFILE_LISTS } from "../../data/profileLists";
 
 // JOGOS DE <NOME> — rota "/listas/{id}" (perfil público → "Ver lista de jogos").
@@ -26,7 +27,9 @@ export default function ListasDoUsuario() {
   );
 }
 
+// Capas por linha: 3 no celular; no site em tela larga, mais capas e menores
 const COLUMNS = 3;
+const columnsFor = (layout: Layout) => (layout === "desktop" ? 7 : layout === "tablet" ? 5 : COLUMNS);
 
 function ListsView() {
   const { colors } = useAppTheme();
@@ -36,6 +39,7 @@ function ListsView() {
   const [entries, setEntries] = useState<{ game_id: string; status: LibraryStatus }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<LibraryStatus>("playing");
+  const columns = columnsFor(useLayout());
 
   useEffect(() => {
     if (!id) return;
@@ -62,9 +66,9 @@ function ListsView() {
   const games: (Game | null)[] = useMemo(() => {
     const list = (entries ?? []).filter((e) => e.status === tab).map((e) => getGame(e.game_id)).filter((g): g is Game => !!g);
     // completa a última linha para as capas manterem a largura
-    const pad = (COLUMNS - (list.length % COLUMNS)) % COLUMNS;
+    const pad = (columns - (list.length % columns)) % columns;
     return [...list, ...Array<null>(pad).fill(null)];
-  }, [entries, tab, getGame]);
+  }, [entries, tab, getGame, columns]);
 
   const options = PROFILE_LISTS.map((l) => ({ value: l.status, label: `${l.tab} (${counts.get(l.status) ?? 0})` }));
 
@@ -84,7 +88,8 @@ function ListsView() {
           <FilterPills<LibraryStatus> options={options} selected={tab} onSelect={setTab} />
           <FlatList
             data={games}
-            numColumns={COLUMNS}
+            key={columns}
+            numColumns={columns}
             keyExtractor={(game, index) => game?.id ?? `empty-${index}`}
             columnWrapperStyle={styles.column}
             contentContainerStyle={styles.grid}

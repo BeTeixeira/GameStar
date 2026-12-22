@@ -16,10 +16,12 @@ type Props = {
   bannerUri: string | null;
   bannerCrop: ImageCrop | null;
   onChangeBanner?: () => void; // só no próprio perfil: botão "Trocar fundo"
+  onAdjustBanner?: () => void; // só no próprio perfil, com fundo: botão "Ajustar fundo" (corte e zoom)
   avatarUrl: string | null;
   avatarCrop: ImageCrop | null;
   borderId: string | null;
   onChangeAvatar?: () => void; // só no próprio perfil: tocar na foto troca
+  onAdjustAvatar?: () => void; // só no próprio perfil, com foto: botão de ajustar (corte e zoom)
   uploading?: "avatar" | "banner" | null;
   name: string;
   nameStyleId: string | null;
@@ -54,21 +56,35 @@ export default function ProfileHero(props: Props) {
   return (
     <View>
       {/* BANNER */}
-      <View style={[styles.banner, { height: layout === "desktop" ? 260 : 220 }]}>
+      <View style={[styles.banner, { height: layout === "desktop" ? 340 : 280 }]}>
         {props.bannerUri ? <CroppedImage uri={props.bannerUri} crop={props.bannerCrop} /> : <StarBackground />}
         {props.uploading === "banner" && <ActivityIndicator color="#FFFFFF" style={styles.spinner} />}
         {props.onChangeBanner && (
           <View style={styles.inner}>
-            <Pressable
-              onPress={props.onChangeBanner}
-              disabled={!!props.uploading}
-              style={[styles.bannerButton, { borderColor: colors.accent, backgroundColor: colors.background + "B3" }]}
-              accessibilityRole="button"
-            >
-              <Ionicons name="image-outline" size={15} color={colors.accent} />
-              {/* TEXTO EDITÁVEL */}
-              <Text style={[styles.bannerButtonText, { color: colors.accent }]}>Trocar fundo</Text>
-            </Pressable>
+            <View style={styles.bannerButtons}>
+              {props.onAdjustBanner && (
+                <Pressable
+                  onPress={props.onAdjustBanner}
+                  disabled={!!props.uploading}
+                  style={[styles.bannerButton, { borderColor: colors.accent, backgroundColor: colors.background + "B3" }]}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="crop-outline" size={15} color={colors.accent} />
+                  {/* TEXTO EDITÁVEL */}
+                  <Text style={[styles.bannerButtonText, { color: colors.accent }]}>Ajustar fundo</Text>
+                </Pressable>
+              )}
+              <Pressable
+                onPress={props.onChangeBanner}
+                disabled={!!props.uploading}
+                style={[styles.bannerButton, { borderColor: colors.accent, backgroundColor: colors.background + "B3" }]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="image-outline" size={15} color={colors.accent} />
+                {/* TEXTO EDITÁVEL */}
+                <Text style={[styles.bannerButtonText, { color: colors.accent }]}>Trocar fundo</Text>
+              </Pressable>
+            </View>
           </View>
         )}
       </View>
@@ -79,7 +95,8 @@ export default function ProfileHero(props: Props) {
           <Pressable
             onPress={props.onChangeAvatar}
             disabled={!props.onChangeAvatar || !!props.uploading}
-            style={{ marginTop: -avatarSize / 2 }}
+            // outlineStyle: sem o quadrado branco de foco do navegador depois do clique
+            style={[{ marginTop: -avatarSize / 2 }, styles.noOutline]}
             accessibilityLabel={props.onChangeAvatar ? "Trocar foto de perfil" : undefined}
           >
             <AvatarWithBorder
@@ -90,6 +107,18 @@ export default function ProfileHero(props: Props) {
               borderId={props.borderId}
               borderColor={colors.background}
             />
+            {props.onAdjustAvatar && (
+              // Ajustar a foto atual (corte e zoom)
+              <Pressable
+                onPress={props.onAdjustAvatar}
+                disabled={!!props.uploading}
+                style={[styles.cameraBadge, styles.adjustBadge, styles.noOutline, { backgroundColor: colors.card, borderColor: colors.background }]}
+                accessibilityRole="button"
+                accessibilityLabel="Ajustar foto de perfil"
+              >
+                <Ionicons name="crop-outline" size={15} color={colors.textPrimary} />
+              </Pressable>
+            )}
             {props.onChangeAvatar && (
               <View style={[styles.cameraBadge, { backgroundColor: colors.accent, borderColor: colors.background }]}>
                 {props.uploading === "avatar" ? (
@@ -169,9 +198,8 @@ const styles = StyleSheet.create({
   banner: { width: "100%", overflow: "hidden" },
   spinner: { position: "absolute", top: "45%", alignSelf: "center" },
   inner: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH + 200, alignSelf: "center", paddingHorizontal: 40 },
+  bannerButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 10, marginTop: 18 },
   bannerButton: {
-    alignSelf: "flex-end",
-    marginTop: 18,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -194,6 +222,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  adjustBadge: { right: undefined, left: 4 },
+  noOutline: { outlineStyle: "none" } as object,
   nameBlock: { flex: 1, paddingTop: 10, gap: 4 },
   name: { maxWidth: 520 },
   subtitle: { fontSize: 15 },

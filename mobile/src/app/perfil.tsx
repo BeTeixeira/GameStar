@@ -437,10 +437,12 @@ export default function Perfil() {
             bannerUri={bannerUri}
             bannerCrop={user.bannerCrop}
             onChangeBanner={() => changeImage("banner")}
+            onAdjustBanner={user.bannerUrl ? () => adjustCurrent("banner") : undefined}
             avatarUrl={user.avatarUrl}
             avatarCrop={user.avatarCrop}
             borderId={user.borderId}
             onChangeAvatar={() => changeImage("avatar")}
+            onAdjustAvatar={user.avatarUrl ? () => adjustCurrent("avatar") : undefined}
             uploading={uploading}
             name={shownName}
             nameStyleId={user.nameStyleId}

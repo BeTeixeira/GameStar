@@ -11,6 +11,8 @@ type Props = {
   // Só no site em tela larga: true deixa o conteúdo ocupar a largura toda (telas com
   // arte larga, como Catálogo, jogo e perfil). Sem ele, o conteúdo fica centralizado.
   webFullWidth?: boolean;
+  // Só no site em tela larga: fundo desenhado atrás da página inteira (ex.: <StarField />)
+  webBackground?: React.ReactNode;
 };
 
 // ============================================================
@@ -29,7 +31,7 @@ type Props = {
 // (WebHeader) em cima, e a TopBar e as abas de baixo somem sozinhas. O conteúdo fica
 // centralizado em até WEB_CONTENT_MAX_WIDTH px, a não ser que a tela peça webFullWidth.
 // ============================================================
-export default function Screen({ children, webFullWidth = false }: Props) {
+export default function Screen({ children, webFullWidth = false, webBackground }: Props) {
   const { colors } = useAppTheme();
   const { user } = useAuth();
   const wide = useIsWide();
@@ -37,6 +39,7 @@ export default function Screen({ children, webFullWidth = false }: Props) {
   if (wide) {
     return (
       <View style={[styles.fill, { backgroundColor: colors.background }]}>
+        {webBackground}
         {user && <WebHeader />}
         <View style={[styles.fill, !webFullWidth && styles.centered]}>{children}</View>
       </View>

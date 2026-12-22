@@ -1,6 +1,14 @@
 import { layoutForWidth } from "../src/utils/useLayout";
 import { heroCandidates, heroUrl } from "../src/utils/heroArt";
-import { buildShelves, dayNumber, firstWithStatus, latestRelease, pickSpotlight } from "../src/utils/vitrine";
+import {
+  buildFriendsActivity,
+  buildShelves,
+  dayNumber,
+  firstWithStatus,
+  latestRelease,
+  pickSpotlight,
+  pickSpotlights,
+} from "../src/utils/vitrine";
 import { memberSince, showcaseGames } from "../src/utils/profileShowcase";
 import { Game } from "../src/types";
 
@@ -117,5 +125,57 @@ describe("perfil no site", () => {
   it("mostra o mês e o ano da conta", () => {
     expect(memberSince("2026-12-02T10:00:00")).toBe("dez/2026");
     expect(memberSince(null)).toBeNull();
+  });
+});
+
+describe("carrossel do destaque", () => {
+  const today = new Date("2026-12-21T12:00:00Z");
+  const games = ["a", "b", "c", "d"].map((id, i) =>
+    game({ id, steamAppId: 100 + i, releaseDate: `2024-0${i + 1}-01` })
+  );
+
+  it("começa pelo destaque do dia e não repete jogos", () => {
+    const list = pickSpotlights(games, today, [], 6);
+    expect(list[0].id).toBe(pickSpotlight(games, today)?.id);
+    expect(new Set(list.map((g) => g.id)).size).toBe(list.length);
+    expect(list).toHaveLength(4);
+  });
+
+  it("primeiro os jogos da lista do usuário, depois os outros", () => {
+    const list = pickSpotlights(games, today, ["b"], 3);
+    expect(list[0].id).toBe("b");
+    expect(list).toHaveLength(3);
+  });
+});
+
+describe("atividade dos amigos", () => {
+  const friend = { id: "f1", username: "rafa", avatarUrl: null, avatarCrop: null };
+  const known = new Set(["g1", "g2", "g3"]);
+
+  it("junta avaliações e lista, mais recentes primeiro, sem repetir jogo do mesmo amigo", () => {
+    const list = buildFriendsActivity(
+      [
+        {
+          friend,
+          reviews: [{ game_id: "g1", rating: 8, created_at: "2026-12-10T10:00:00Z" }],
+          library: [
+            { game_id: "g1", status: "completed", updated_at: "2026-12-20T10:00:00Z" },
+            { game_id: "g2", status: "playing", updated_at: "2026-12-15T10:00:00Z" },
+            { game_id: "g3", status: "disliked", updated_at: "2026-12-19T10:00:00Z" },
+            { game_id: "fora", status: "playing", updated_at: "2026-12-21T10:00:00Z" },
+          ],
+        },
+      ],
+      known
+    );
+    expect(list.map((a) => [a.gameId, a.kind])).toEqual([
+      ["g2", "playing"],
+      ["g1", "review"],
+    ]);
+    expect(list[1].rating).toBe(4);
+  });
+
+  it("sem amigos, lista vazia", () => {
+    expect(buildFriendsActivity([], known)).toEqual([]);
   });
 });

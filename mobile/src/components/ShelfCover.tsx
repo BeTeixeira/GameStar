@@ -11,14 +11,23 @@ type Props = {
   inList: boolean; // ✓ roxo no canto: o jogo está na lista do usuário
   myRating?: number; // nota que o usuário deu (1–5), se avaliou
   onPress: () => void;
+  // Catálogo: com isto, o canto mostra um "+" que coloca o jogo em "Quero jogar"
+  onAdd?: () => void;
+  // Largura fixa (prateleira que rola para o lado). Sem ela, as capas dividem a linha.
+  width?: number;
 };
 
 // Capa de prateleira do site (catálogo e "Em destaque" do perfil): capa 2:3 com o
 // título embaixo. A largura vem do pai (as capas dividem a linha por igual).
-export default function ShelfCover({ game, inList, myRating, onPress }: Props) {
+export default function ShelfCover({ game, inList, myRating, onPress, onAdd, width }: Props) {
   const { colors } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={styles.item} accessibilityRole="link" accessibilityLabel={game.title}>
+    <Pressable
+      onPress={onPress}
+      style={width != null ? { width } : styles.item}
+      accessibilityRole="link"
+      accessibilityLabel={game.title}
+    >
       {({ hovered }: WebPressState) => (
         <>
           <View
@@ -33,10 +42,33 @@ export default function ShelfCover({ game, inList, myRating, onPress }: Props) {
             ) : (
               <Ionicons name="image-outline" size={26} color={colors.textSecondary} />
             )}
-            {inList && (
+            {inList ? (
               <View style={[styles.check, { backgroundColor: colors.accent }]}>
                 <Ionicons name="checkmark" size={12} color={colors.onAccent} />
               </View>
+            ) : (
+              onAdd && (
+                // "+": coloca em "Quero jogar" sem abrir o jogo
+                <Pressable
+                  onPress={onAdd}
+                  hitSlop={6}
+                  style={styles.checkSpot}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Colocar ${game.title} em Quero jogar`}
+                >
+                  {({ hovered: addHovered }: WebPressState) => (
+                    <View
+                      style={[
+                        styles.check,
+                        styles.add,
+                        { backgroundColor: addHovered ? colors.accent : "rgba(0,0,0,0.65)", borderColor: colors.accent },
+                      ]}
+                    >
+                      <Ionicons name="add" size={15} color={addHovered ? colors.onAccent : "#FFFFFF"} />
+                    </View>
+                  )}
+                </Pressable>
+              )
             )}
             {myRating != null && (
               <View style={styles.rating}>
@@ -76,6 +108,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // o "+" é um botão: ocupa o mesmo canto do ✓ (o estilo check já é absoluto)
+  checkSpot: { position: "absolute", top: 0, right: 0, width: 36, height: 36 },
+  add: { width: 24, height: 24, borderRadius: 12, borderWidth: 1 },
   rating: {
     position: "absolute",
     left: 7,

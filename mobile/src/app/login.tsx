@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
+import { useLocalSearchParams } from "expo-router";
 import StarBackground, { useStarLayout } from "../components/StarBackground";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
@@ -24,7 +25,9 @@ export default function Login() {
   const { login, register, sessionNotice } = useAuth();
   const insets = useSafeAreaInsets();
   const { formTop } = useStarLayout();
-  const [mode, setMode] = useState<"login" | "cadastro">("login");
+  // /login?modo=cadastro abre direto no cadastro (botão "Criar conta" da página inicial do site)
+  const params = useLocalSearchParams<{ modo?: string }>();
+  const [mode, setMode] = useState<"login" | "cadastro">(params.modo === "cadastro" ? "cadastro" : "login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,8 +81,19 @@ export default function Login() {
           keyboardShouldPersistTaps="handled"
         >
         <View style={styles.brand}>
-          <Image source={require("../../assets/logo-gs.png")} style={styles.logo} contentFit="contain" />
+          <Image source={require("../../assets/logo-gs.png")} style={styles.logo} contentFit="contain" priority="high" />
           <Text style={styles.brandName}>GameStar</Text>
+        </View>
+        {/* TEXTOS EDITÁVEIS */}
+        <View style={styles.intro}>
+          <Text style={[styles.introTitle, { color: colors.textPrimary }]}>
+            {isCadastro ? "Crie sua conta" : "Entre na sua conta"}
+          </Text>
+          <Text style={[styles.introText, { color: colors.textSecondary }]}>
+            {isCadastro
+              ? "Avalie jogos, monte sua lista e veja o que seus amigos estão jogando."
+              : "Que bom te ver de novo! Use seu email e senha."}
+          </Text>
         </View>
         {isCadastro && (
           <TextInput
@@ -125,17 +139,23 @@ export default function Login() {
           )}
         </TouchableOpacity>
 
+        {/* Troca entre entrar e criar conta: divisória "ou" e um botão de contorno bem visível */}
+        <View style={styles.divider}>
+          <View style={[styles.dividerLine, { backgroundColor: colors.cardBorder }]} />
+          {/* TEXTO EDITÁVEL */}
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{isCadastro ? "Já tem conta?" : "Ainda não tem conta?"}</Text>
+          <View style={[styles.dividerLine, { backgroundColor: colors.cardBorder }]} />
+        </View>
         <TouchableOpacity
           onPress={() => {
             setMode(isCadastro ? "login" : "cadastro");
             setError(null);
           }}
-          style={styles.switchMode}
+          style={[styles.secondaryButton, { borderColor: colors.accent }]}
+          accessibilityRole="button"
         >
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            {isCadastro ? "Já tem conta? " : "Não tem conta? "}
-            <Text style={{ color: colors.accent, fontWeight: "600" }}>{isCadastro ? "Entrar" : "Cadastre-se"}</Text>
-          </Text>
+          {/* TEXTO EDITÁVEL */}
+          <Text style={[styles.buttonText, { color: colors.accent }]}>{isCadastro ? "Entrar na minha conta" : "Criar uma conta"}</Text>
         </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -149,7 +169,13 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: 24, gap: 10 },
   // Só no site: o formulário não estica até as bordas numa tela larga
   webContent: { width: "100%", maxWidth: 440, alignSelf: "center" },
-  brand: { alignItems: "center", marginBottom: 28 },
+  brand: { alignItems: "center", marginBottom: 16 },
+  intro: { alignItems: "center", gap: 4, marginBottom: 10 },
+  introTitle: { fontSize: 18, fontWeight: "800" },
+  introText: { fontSize: 13, textAlign: "center" },
+  divider: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  secondaryButton: { borderRadius: 8, borderWidth: 1, paddingVertical: 11, alignItems: "center", backgroundColor: "rgba(22,14,46,0.6)" },
   logo: { width: 112, height: 112 },
   brandName: { color: "#FFFFFF", fontSize: 28, fontWeight: "800", fontStyle: "italic", letterSpacing: 0.5, marginTop: 12 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
@@ -157,5 +183,4 @@ const styles = StyleSheet.create({
   notice: { fontSize: 12 },
   button: { borderRadius: 8, paddingVertical: 12, alignItems: "center", marginTop: 4 },
   buttonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
-  switchMode: { alignItems: "center", paddingVertical: 8 },
 });

@@ -1,4 +1,4 @@
-import { Game, LibraryStatus } from "../types";
+import { Game, ImageCrop, LibraryStatus } from "../types";
 import { gameGenres } from "./gameGenres";
 
 // ============================================================
@@ -23,14 +23,29 @@ export function dayNumber(date: Date): number {
 }
 
 export function pickSpotlight(games: Game[], today: Date = new Date(), preferredIds: string[] = []): Game | null {
+  return pickSpotlights(games, today, preferredIds, 1)[0] ?? null;
+}
+
+// Vários destaques para o carrossel do topo (setas ‹ ›). O primeiro é o destaque do dia;
+// depois vêm os outros da lista do usuário e, se faltar, lançamentos com arte larga.
+export function pickSpotlights(
+  games: Game[],
+  today: Date = new Date(),
+  preferredIds: string[] = [],
+  count = 6
+): Game[] {
   const withArt = games.filter((g) => g.steamAppId || g.screenshots.length > 0);
   const preferred = withArt.filter((g) => preferredIds.includes(g.id));
-  const pool = (preferred.length > 0 ? preferred : withArt.length > 0 ? withArt : games)
-    .slice()
-    .sort(byReleaseDesc)
-    .slice(0, SPOTLIGHT_POOL);
-  if (pool.length === 0) return null;
-  return pool[dayNumber(today) % pool.length];
+  const recent = (list: Game[]) => list.slice().sort(byReleaseDesc).slice(0, SPOTLIGHT_POOL);
+  const rotate = (list: Game[]) => {
+    if (list.length === 0) return list;
+    const start = dayNumber(today) % list.length;
+    return [...list.slice(start), ...list.slice(0, start)];
+  };
+  const first = rotate(recent(preferred.length > 0 ? preferred : withArt.length > 0 ? withArt : games));
+  const used = new Set(first.map((g) => g.id));
+  const extra = rotate(recent(withArt.filter((g) => !used.has(g.id))));
+  return [...first, ...extra].slice(0, count);
 }
 
 // Lançamento: o jogo com a data de lançamento mais recente que já saiu
@@ -78,4 +93,42 @@ export function buildShelves(games: Game[], perShelf: number, maxShelves = 8): S
         .sort((a, b) => Number(!!b.image) - Number(!!a.image) || byReleaseDesc(a, b))
         .slice(0, perShelf),
     }));
+}
+
+// ------------------------------------------------------------
+// ATIVIDADE DOS AMIGOS (cartões ao lado do destaque): o que os amigos avaliaram ou
+// colocaram na lista, do mais recente para o mais antigo. Um item por amigo e jogo
+// (a avaliação ganha da lista, por dizer mais).
+// ------------------------------------------------------------
+export type FriendActivity = {
+  key: string;
+  friend: { id: string; username: string; avatarUrl: string | null; avatarCrop: ImageCrop | null };
+  gameId: string;
+  kind: "review" | LibraryStatus;
+  rating: number | null; // 1–5 estrelas, só nas avaliações
+  date: string; // ISO
+};
+
+export type FriendActivitySource = {
+  friend: FriendActivity["friend"];
+  library: { game_id: string; status: LibraryStatus; updated_at: string }[];
+  reviews: { game_id: string; rating: number; created_at: string }[];
+};
+
+export function buildFriendsActivity(sources: FriendActivitySource[], knownGameIds: Set<string>, max = 24): FriendActivity[] {
+  const byKey = new Map<string, FriendActivity>();
+  for (const { friend, library, reviews } of sources) {
+    for (const r of reviews) {
+      if (!knownGameIds.has(r.game_id)) continue;
+      const key = `${friend.id}:${r.game_id}`;
+      byKey.set(key, { key, friend, gameId: r.game_id, kind: "review", rating: Math.round(r.rating / 2), date: r.created_at });
+    }
+    for (const e of library) {
+      if (!knownGameIds.has(e.game_id) || e.status === "disliked") continue;
+      const key = `${friend.id}:${e.game_id}`;
+      if (byKey.has(key)) continue;
+      byKey.set(key, { key, friend, gameId: e.game_id, kind: e.status, rating: null, date: e.updated_at });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, max);
 }
