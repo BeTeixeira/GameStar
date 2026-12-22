@@ -3,6 +3,7 @@ import { FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } 
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { useGames } from "../context/GamesContext";
 import { useLibrary } from "../context/LibraryContext";
 import { Game } from "../types";
@@ -24,10 +25,13 @@ const normalize = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-// EDITAR DESTAQUES — casas 1º, 2º e 3º; "x" tira; setas mudam a ordem.
+// EDITAR FAVORITOS — casas 1º a 6º; "x" tira; setas mudam a ordem.
 // A busca mostra primeiro os jogos da sua lista; digitando, procura no catálogo inteiro.
 export default function FeaturedPicker({ visible, initial, saving, error, onCancel, onSave }: Props) {
   const { colors } = useAppTheme();
+  // Site em tela larga: conteúdo numa coluna central e as 6 casas numa linha só (menores),
+  // para sobrar espaço para a busca e a lista de jogos
+  const wide = useIsWide();
   const { games, getGame } = useGames();
   const { statuses } = useLibrary();
   const [picked, setPicked] = useState<string[]>(initial);
@@ -57,21 +61,22 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
       <View style={[styles.root, { backgroundColor: colors.background }]}>
+        <View style={[styles.column, wide && styles.columnWide]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={onCancel} hitSlop={8}>
             <Ionicons name="close" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
           {/* TEXTO EDITÁVEL */}
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Jogos em destaque</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>Jogos favoritos</Text>
           <View style={{ width: 24 }} />
         </View>
 
-        {/* CASAS 1º, 2º, 3º */}
-        <View style={styles.slots}>
+        {/* CASAS 1º A 6º */}
+        <View style={[styles.slots, wide && styles.slotsWide]}>
           {Array.from({ length: MAX_FEATURED }, (_, index) => {
             const game = picked[index] ? getGame(picked[index]) : undefined;
             return (
-              <View key={index} style={[styles.slot, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <View key={index} style={[styles.slot, wide && styles.slotWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
                 <Text style={[styles.position, { color: colors.star }]}>{index + 1}º</Text>
                 <View style={[styles.slotCover, { backgroundColor: colors.inputBackground }]}>
                   {game?.image ? (
@@ -116,7 +121,7 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
         />
         {/* TEXTO EDITÁVEL */}
         <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>
-          {full ? "As 3 casas estão cheias: tire um jogo para trocar." : query ? "Resultados do catálogo" : "Jogos da sua lista"}
+          {full ? `As ${MAX_FEATURED} casas estão cheias: tire um jogo para trocar.` : query ? "Resultados do catálogo" : "Jogos da sua lista"}
         </Text>
 
         <FlatList
@@ -147,7 +152,8 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
         />
 
         {error && <Text style={{ fontSize: 12, color: colors.danger, marginBottom: 6 }}>{error}</Text>}
-        <AccentButton label="Salvar destaques" icon="checkmark" busy={saving} onPress={() => onSave(picked)} />
+        <AccentButton label="Salvar favoritos" icon="checkmark" busy={saving} onPress={() => onSave(picked)} />
+        </View>
       </View>
     </Modal>
   );
@@ -155,10 +161,15 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, paddingTop: 40 },
+  column: { flex: 1, width: "100%" },
+  columnWide: { maxWidth: 760, alignSelf: "center", paddingTop: 8 },
+  slotsWide: { flexWrap: "nowrap", columnGap: 10 },
+  slotWide: { width: undefined, flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   title: { fontSize: 17, fontWeight: "700" },
-  slots: { flexDirection: "row", gap: 8, marginBottom: 14 },
-  slot: { flex: 1, borderRadius: 12, borderWidth: 1, padding: 8, alignItems: "center", gap: 4 },
+  // 6 casas em 2 linhas de 3
+  slots: { flexDirection: "row", flexWrap: "wrap", columnGap: "3%", rowGap: 8, marginBottom: 14 },
+  slot: { width: "31%", borderRadius: 12, borderWidth: 1, padding: 8, alignItems: "center", gap: 4 },
   position: { fontSize: 12, fontWeight: "800" },
   slotCover: { width: "70%", aspectRatio: 2 / 3, borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   slotName: { fontSize: 11, textAlign: "center", minHeight: 28 },

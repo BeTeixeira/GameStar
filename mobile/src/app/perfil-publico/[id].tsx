@@ -24,6 +24,12 @@ import { ApiError, api, mediaUrl } from "../../services/api";
 import { ApiPublicProfile, ApiReview, EXPERT_AREA_LABELS, LibraryStatus, Review, mapApiReview } from "../../types";
 import { confirmAction } from "../../utils/confirm";
 
+import { useLayout } from "../../utils/useLayout";
+import { useGames } from "../../context/GamesContext";
+import ProfileHero from "../../components/ProfileHero";
+import ProfileHeroButton from "../../components/ProfileHeroButton";
+import { MAX_FEATURED } from "../../components/FeaturedGames";
+import { showcaseGames } from "../../utils/profileShowcase";
 // PERFIL PÚBLICO — rota "/perfil-publico/{id}".
 // Aberta ao tocar no nome de qualquer usuário (comentários, amigos, seguindo, moderação).
 // Dados reais: GET /users/{id}/profile (sem e-mail), GET /reviews/user/{id}
@@ -106,6 +112,15 @@ function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | 
     return rating ? `★ ${rating}` : listBadge(library?.[gameId]);
   };
   const libraryCount = library ? Object.keys(library).length : 0;
+  // Site em tela larga: topo largo (ProfileHero) com até 9 capas em "Em destaque"
+  const screenLayout = useLayout();
+  const wide = screenLayout !== "phone";
+  const { getGame } = useGames();
+  const showcase = useMemo(
+    // os favoritos da pessoa primeiro; sem favoritos, completa com notas e listas (até 6)
+    () => showcaseGames(getGame, profile?.featured_game_ids ?? [], ratings, library, MAX_FEATURED),
+    [getGame, profile?.featured_game_ids, ratings, library]
+  );
 
   const deleteReview = (review: Review) =>
     confirmAction(`Excluir o comentário sobre ${review.gameTitle ?? "este jogo"}?`, async () => {
@@ -125,24 +140,90 @@ function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | 
   const canDeleteReviews = canModerate && !(isModerator && protectedTarget);
 
   return (
-    <Screen>
-      <BackBar title={name || "Perfil"} fallback={me?.accountType === "especialista" ? "/especialista" : "/"} />
+    <Screen webFullWidth={wide}>
+      {!wide && <BackBar title={name || "Perfil"} fallback={me?.accountType === "especialista" ? "/especialista" : "/"} />}
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
       ) : !profile ? (
         <Text style={{ color: colors.danger, fontSize: 12, padding: 14 }}>{error ?? "Perfil não encontrado."}</Text>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
+          {wide && (
+            <ProfileHero
+              layout={screenLayout}
+              bannerUri={mediaUrl(profile.banner_url)}
+              bannerCrop={profile.banner_crop ?? null}
+              avatarUrl={profile.avatar_url}
+              avatarCrop={profile.avatar_crop ?? null}
+              borderId={profile.border_id ?? null}
+              name={name}
+              nameStyleId={profile.name_style_id ?? null}
+              subtitle={`@${profile.username}${isExpert && profile.company ? ` · ${profile.company}` : ""}`}
+              tags={
+                isExpert ? (
+                  <View style={[styles.tag, { backgroundColor: colors.accent, alignSelf: "flex-start" }]}>
+                    <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+                    <Text style={[styles.tagText, { color: colors.onAccent }]}>
+                      Especialista{profile.expertise_area ? ` · ${EXPERT_AREA_LABELS[profile.expertise_area]}` : ""}
+                    </Text>
+                  </View>
+                ) : null
+              }
+              bio={profile.bio}
+              badges={badges}
+              stats={[
+                ...(isExpert ? [{ value: profile.followers_count, label: "Seguidores" }] : []),
+                { value: reviews.length, label: isExpert ? "Análises" : "Avaliações" },
+                { value: avg === "–" ? "–" : `${avg} ★`, label: "Média" },
+                ...(isExpert ? [] : [{ value: library ? libraryCount : "–", label: "Na lista" }]),
+              ]}
+              actions={
+                <>
+                  {!!library && !profile.library_hidden && (
+                    <ProfileHeroButton
+                      // TEXTO EDITÁVEL
+                      label="Ver lista de jogos"
+                      icon="albums-outline"
+                      onPress={() =>
+                        router.push({ pathname: "/listas/[id]", params: { id: profile.id, nome: name, tema: profile.theme_id ?? "" } })
+                      }
+                    />
+                  )}
+                  {!isMe && isExpert && (
+                    <ProfileHeroButton
+                      label={isFollowing(profile.id) ? "Seguindo" : "Seguir"}
+                      icon={isFollowing(profile.id) ? "checkmark" : "add"}
+                      filled={!isFollowing(profile.id)}
+                      onPress={() => toggleFollow(profile.id).catch((e) => setError(e.message ?? "Não foi possível seguir."))}
+                    />
+                  )}
+                  {!isMe && !isExpert && me?.accountType !== "especialista" && (
+                    <View style={styles.wideFriend}>
+                      <FriendButton userId={profile.id} username={profile.username} />
+                    </View>
+                  )}
+                </>
+              }
+              featured={showcase}
+              statuses={library ?? {}}
+              ratingFor={(gameId) => ratings.get(gameId)}
+              onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            />
+          )}
           {/* CAPA — a mesma que a pessoa escolheu no próprio perfil (GIF continua animado) */}
+          {!wide && (
           <View style={[styles.banner, { backgroundColor: colors.card }, !mediaUrl(profile.banner_url) && styles.noBanner]}>
             {!!mediaUrl(profile.banner_url) && (
               <CroppedImage uri={mediaUrl(profile.banner_url)!} crop={profile.banner_crop ?? null} />
             )}
           </View>
+          )}
 
-          <View style={styles.body}>
+          <View style={[styles.body, wide && styles.wideBody]}>
             {!!error && <Text style={{ color: colors.danger, fontSize: 12 }}>{error}</Text>}
 
+            {!wide && (
+            <>
             {/* FOTO E NOME — foto centralizada sobre a capa, com a borda e o nome com estilo do dono */}
             <View style={styles.identity}>
               <AvatarWithBorder
@@ -216,9 +297,11 @@ function PublicProfileView({ onOwnerTheme }: { onOwnerTheme: (themeId: string | 
               badgeFor={badgeFor}
               onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
             />
+            </>
+            )}
 
             {/* VER LISTA DE JOGOS — some quando a pessoa escondeu as listas (perfil privado) */}
-            {!!library && !profile.library_hidden && (
+            {!wide && !!library && !profile.library_hidden && (
               <TouchableOpacity
                 onPress={() => router.push({ pathname: "/listas/[id]", params: { id: profile.id, nome: name, tema: profile.theme_id ?? "" } })}
                 style={[styles.listButton, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
@@ -287,6 +370,9 @@ const styles = StyleSheet.create({
   tag: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { fontSize: 10, fontWeight: "700" },
   row: { flexDirection: "row", gap: 10 },
+  // site em tela larga: o resto da página numa coluna centralizada, abaixo do topo largo
+  wideBody: { width: "100%", maxWidth: 900, alignSelf: "center", paddingTop: 20 },
+  wideFriend: { minWidth: 200 },
   followButton: { borderWidth: 1, borderRadius: 8, paddingVertical: 11, alignItems: "center" },
   listButton: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14 },
   section: { fontSize: 14, fontWeight: "700", marginTop: 4 },

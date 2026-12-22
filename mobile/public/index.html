@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <!--
+      HTML DO SITE (só na versão web; o app Android não usa este arquivo).
+      viewport-fit=cover e as tags "apple-*" deixam o site pronto para o iPhone (tela cheia,
+      área segura do notch). Fica aqui, e não no app.json, para não mudar o fingerprint do APK.
+      Se o site passar a usar "web.output": "static", o mesmo conteúdo está em src/app/+html.tsx.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GameStar" />
+    <meta name="theme-color" content="#07040F" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background-color: #0b0718;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+
+      /* Sem o retângulo branco de foco depois de clicar; quem navega pelo teclado (Tab)
+         continua vendo um contorno, na cor do tema */
+      *:focus {
+        outline: none;
+      }
+      *:focus-visible {
+        outline: 2px solid var(--gs-accent, #9558f2);
+        outline-offset: 2px;
+      }
+
+      /* Barra de rolagem do site: fina, na cor do tema (as variáveis --gs-* são
+         atualizadas pelo app quando o tema muda, em src/utils/webTheme.ts) */
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--gs-scroll, #2a1b52) transparent;
+      }
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--gs-scroll, #2a1b52);
+        border-radius: 8px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--gs-accent, #9558f2);
+      }
+      ::-webkit-scrollbar-button {
+        display: none;
+        height: 0;
+      }
+
+      /* ESQUELETO: aparece enquanto o JavaScript do site carrega e some sozinho quando
+         o app desenha a primeira tela (o React troca o conteúdo do #root) */
+      .sk {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+        background: #0b0718;
+        overflow: hidden;
+      }
+      .sk-header {
+        height: 58px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 0 24px;
+        background: #07040f;
+        border-bottom: 1px solid #2a1b52;
+      }
+      .sk-body {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding: 26px 32px;
+      }
+      .sk-row {
+        display: flex;
+        gap: 14px;
+      }
+      .sk-block {
+        border-radius: 10px;
+        background: linear-gradient(90deg, #160e2e 0%, #24184a 50%, #160e2e 100%);
+        background-size: 200% 100%;
+        animation: sk-shine 1.4s ease-in-out infinite;
+      }
+      .sk-hero {
+        height: 300px;
+        flex: 2.4;
+        border-radius: 16px;
+      }
+      .sk-side {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .sk-side .sk-block {
+        flex: 1;
+      }
+      .sk-cover {
+        flex: 1;
+        aspect-ratio: 2 / 3;
+        max-width: 150px;
+      }
+      @keyframes sk-shine {
+        from {
+          background-position: 100% 0;
+        }
+        to {
+          background-position: -100% 0;
+        }
+      }
+      @media (max-width: 767px) {
+        .sk-side,
+        .sk-header .sk-link {
+          display: none;
+        }
+        .sk-hero {
+          height: 180px;
+        }
+        .sk-body {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Ative o JavaScript para usar o GameStar.</noscript>
+    <div id="root">
+      <div class="sk" aria-label="Carregando o GameStar">
+        <div class="sk-header">
+          <div class="sk-block" style="width: 120px; height: 26px"></div>
+          <div class="sk-block sk-link" style="width: 70px; height: 14px"></div>
+          <div class="sk-block sk-link" style="width: 50px; height: 14px"></div>
+          <div class="sk-block sk-link" style="width: 50px; height: 14px"></div>
+          <div class="sk-block sk-link" style="width: 60px; height: 14px"></div>
+        </div>
+        <div class="sk-body">
+          <div class="sk-row">
+            <div class="sk-block sk-hero"></div>
+            <div class="sk-side">
+              <div class="sk-block"></div>
+              <div class="sk-block"></div>
+              <div class="sk-block"></div>
+            </div>
+          </div>
+          <div class="sk-block" style="width: 140px; height: 18px"></div>
+          <div class="sk-row">
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+            <div class="sk-block sk-cover"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

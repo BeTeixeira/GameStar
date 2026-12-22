@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../theme/ThemeContext";
+import { useIsWide } from "../../utils/useLayout";
 import { ApiFeedGameRating, ApiReview, EXPERT_AREA_LABELS, mapApiReview } from "../../types";
 import Avatar from "../Avatar";
 import StarRating from "../StarRating";
@@ -38,6 +39,8 @@ export default function FeedReviewCard({
   onReport,
 }: Props) {
   const { colors } = useAppTheme();
+  // Site em tela larga: capa do jogo bem maior (o cartão tem mais altura)
+  const wide = useIsWide();
   const [expanded, setExpanded] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -50,7 +53,7 @@ export default function FeedReviewCard({
       <FeedGameHeader
         title={r.gameTitle ?? "Jogo"}
         coverUrl={r.gameCover}
-        coverHeight={Math.min(240, height * 0.32)}
+        coverHeight={wide ? Math.min(380, height * 0.46) : Math.min(240, height * 0.32)}
         rating={gameRating}
         onPress={onOpenGame}
       />

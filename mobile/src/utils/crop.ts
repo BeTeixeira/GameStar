@@ -11,6 +11,10 @@ import { ImageCrop } from "../types";
 // para fotos comuns de celular caberem quase inteiras
 export const BANNER_RATIO = 3 / 2;
 
+// No site em tela larga o fundo do perfil é uma faixa larga (4:1). O ajuste no site usa
+// esse formato; x e y valem para os dois formatos (posição relativa ao que sobra).
+export const WEB_BANNER_RATIO = 4;
+
 export const CROP_ZOOM_MAX = 5;
 const CROP_ZOOM_FLOOR = 0.2;
 

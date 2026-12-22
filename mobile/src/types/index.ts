@@ -30,6 +30,7 @@ export type AuthUser = {
   username: string;
   email: string;
   role: UserRole;
+  createdAt: string | null; // data de criação da conta ("desde dez/2026" no perfil do site)
   displayName: string | null;
   bio: string | null;
   avatarUrl: string | null; // caminho relativo na API; use mediaUrl() para exibir
@@ -61,6 +62,7 @@ export type ApiMe = {
   username: string;
   email: string;
   role: UserRole;
+  created_at?: string;
   display_name: string | null;
   bio: string | null;
   avatar_url: string | null;
@@ -106,6 +108,7 @@ export function mapApiMe(u: ApiMe): AuthUser {
     hideGameComments: u.hide_game_comments ?? false,
     hideLibrary: u.hide_library ?? false,
     featuredGameIds: u.featured_game_ids ?? [],
+    createdAt: u.created_at ?? null,
     accountType: u.account_type ?? "normal",
     company: u.company,
     expertiseArea: u.expertise_area,
@@ -126,6 +129,8 @@ export type Game = {
   description: string;
   image: { uri: string } | null; // capa vinda de cover_image_url
   screenshots: string[]; // fotos da galeria da página do jogo
+  steamAppId: number | null; // número do jogo na Steam (arte larga do site, veja src/utils/heroArt.ts)
+  releaseDate: string | null; // AAAA-MM-DD (o "Lançamento" do catálogo no site)
 };
 
 export type Review = {
@@ -450,6 +455,8 @@ export function mapApiGame(g: ApiGame): Game {
     description: g.description ?? "",
     image: g.cover_image_url ? { uri: g.cover_image_url } : null,
     screenshots: g.screenshots ?? [],
+    steamAppId: g.steam_app_id ?? null,
+    releaseDate: g.release_date,
   };
 }
 

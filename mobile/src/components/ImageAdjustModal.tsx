@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useAppTheme } from "../theme/ThemeContext";
 import { ImageCrop } from "../types";
-import { BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
+import { useIsWide } from "../utils/useLayout";
+import { BANNER_RATIO, WEB_BANNER_RATIO, CROP_ZOOM_MAX, DEFAULT_CROP, minZoom, nextImageSize, offsetToCrop, roundCrop, Size } from "../utils/crop";
 
 type Props = {
   visible: boolean;
@@ -23,14 +25,21 @@ type Props = {
 export default function ImageAdjustModal({ visible, kind, uri, initialCrop, saving, onCancel, onSave, onRemove }: Props) {
   const { colors } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
+  const wide = useIsWide();
   const frame: Size = useMemo(() => {
     if (kind === "avatar") {
       const side = Math.min(screenWidth - 64, 280);
       return { width: side, height: side };
     }
+    // No site em tela larga o quadro tem o formato largo do fundo do perfil no site (4:1),
+    // para a pessoa ver exatamente o corte que vai aparecer
+    if (wide) {
+      const width = Math.min(screenWidth - 48, 960);
+      return { width, height: width / WEB_BANNER_RATIO };
+    }
     const width = screenWidth - 32;
     return { width, height: width / BANNER_RATIO };
-  }, [kind, screenWidth]);
+  }, [kind, screenWidth, wide]);
 
   const [image, setImage] = useState<Size | null>(null);
   useEffect(() => setImage(null), [uri]);
@@ -42,7 +51,10 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
   const start = useSharedValue({ zoom: 1, tx: 0, ty: 0 });
 
   const cover = image ? Math.max(frame.width / image.width, frame.height / image.height) : 1;
-  const lowest = image ? minZoom(frame, image) : 1;
+  // No site a imagem sempre preenche o quadro (sem sobrar espaço vazio): o ajuste escolhe
+  // onde cortar (arrastando) e quanto aproximar
+  const web = Platform.OS === "web";
+  const lowest = image ? (web ? 1 : minZoom(frame, image)) : 1;
   const imgW = image?.width ?? frame.width;
   const imgH = image?.height ?? frame.height;
 
@@ -105,6 +117,57 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
     onSave(roundCrop({ x, y, zoom: z }));
   }
 
+  // Site: zoom pelos botões − + e pela rodinha do mouse (no computador não há "dois dedos")
+  function zoomBy(factor: number) {
+    if (!image) return;
+    zoom.value = Math.min(CROP_ZOOM_MAX, Math.max(lowest, zoom.value * factor));
+    clampOffsets();
+  }
+  const frameRef = useRef<View>(null);
+  // Site: arrastar com o mouse move a imagem dentro do quadro
+  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const clampRef = useRef(clampOffsets);
+  clampRef.current = clampOffsets;
+  const zoomByRef = useRef(zoomBy);
+  zoomByRef.current = zoomBy;
+  useEffect(() => {
+    if (Platform.OS !== "web" || !visible) return;
+    const node = frameRef.current as unknown as HTMLElement | null;
+    if (!node?.addEventListener) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomByRef.current(e.deltaY < 0 ? 1.08 : 1 / 1.08);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragRef.current = { x: e.clientX, y: e.clientY, tx: tx.value, ty: ty.value };
+      node.style.cursor = "grabbing";
+    };
+    const onMove = (e: MouseEvent) => {
+      const start = dragRef.current;
+      if (!start) return;
+      tx.value = start.tx + (e.clientX - start.x);
+      ty.value = start.ty + (e.clientY - start.y);
+      clampRef.current();
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      node.style.cursor = "grab";
+    };
+    node.style.cursor = "grab";
+    node.addEventListener("wheel", onWheel, { passive: false });
+    node.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [visible, image, tx, ty]);
+
   function reset() {
     zoom.value = 1;
     tx.value = 0;
@@ -122,11 +185,14 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
           {kind === "avatar" ? "Ajustar foto" : "Ajustar fundo"}
         </Text>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
-          Arraste para mover e use dois dedos para aproximar ou afastar.
+          {Platform.OS === "web"
+            ? "Arraste a imagem para escolher o corte. Use a rodinha do mouse ou os botões − e + para aproximar ou afastar."
+            : "Arraste para mover e use dois dedos para aproximar ou afastar."}
         </Text>
 
-        <GestureDetector gesture={Gesture.Simultaneous(pan, pinch)}>
+        <MaybeGestures enabled={!web} gesture={Gesture.Simultaneous(pan, pinch)}>
           <View
+            ref={frameRef}
             style={[
               styles.frame,
               frameShape,
@@ -150,14 +216,36 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
             )}
             {!image && <ActivityIndicator color={colors.accent} />}
           </View>
-        </GestureDetector>
+        </MaybeGestures>
 
-        <TouchableOpacity onPress={reset} hitSlop={8} style={styles.reset} disabled={!image}>
-          {/* TEXTO EDITÁVEL */}
-          <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>Centralizar</Text>
-        </TouchableOpacity>
+        <View style={styles.tools}>
+          {Platform.OS === "web" && (
+            <TouchableOpacity
+              onPress={() => zoomBy(1 / 1.2)}
+              disabled={!image}
+              style={[styles.zoomButton, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
+              accessibilityLabel="Afastar"
+            >
+              <Ionicons name="remove" size={18} color={colors.textPrimary} />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={reset} hitSlop={8} style={styles.reset} disabled={!image}>
+            {/* TEXTO EDITÁVEL */}
+            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>Centralizar</Text>
+          </TouchableOpacity>
+          {Platform.OS === "web" && (
+            <TouchableOpacity
+              onPress={() => zoomBy(1.2)}
+              disabled={!image}
+              style={[styles.zoomButton, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
+              accessibilityLabel="Aproximar"
+            >
+              <Ionicons name="add" size={18} color={colors.textPrimary} />
+            </TouchableOpacity>
+          )}
+        </View>
 
-        <View style={styles.buttons}>
+        <View style={[styles.buttons, wide && { width: frame.width, alignSelf: "center" }]}>
           <TouchableOpacity
             onPress={onCancel}
             disabled={saving}
@@ -191,12 +279,20 @@ export default function ImageAdjustModal({ visible, kind, uri, initialCrop, savi
   );
 }
 
+// No celular os gestos (arrastar e pinça) vêm do gesture-handler; no site o arrasto e a
+// rodinha do mouse são tratados direto na página (acima), sem o detector de gestos.
+function MaybeGestures({ enabled, gesture, children }: { enabled: boolean; gesture: ReturnType<typeof Gesture.Simultaneous>; children: React.ReactElement }) {
+  return enabled ? <GestureDetector gesture={gesture}>{children}</GestureDetector> : children;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   title: { fontSize: 18, fontWeight: "700", marginBottom: 6 },
   hint: { fontSize: 12, textAlign: "center", marginBottom: 20, lineHeight: 17 },
   frame: { overflow: "hidden", borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  reset: { marginTop: 14, paddingVertical: 4 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 18, marginTop: 14 },
+  reset: { paddingVertical: 4 },
+  zoomButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   buttons: { flexDirection: "row", gap: 12, marginTop: 24, alignSelf: "stretch" },
   button: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingVertical: 12 },
   remove: { marginTop: 18, paddingVertical: 4 },

@@ -29,7 +29,10 @@ import Tag from "../../components/Tag";
 import CommentSheet from "../../components/CommentSheet";
 import { useShareReview } from "../../context/ShareReviewContext";
 import GameBanner from "../../components/game/GameBanner";
-import CommentTabs, { CommentTab } from "../../components/game/CommentTabs";
+import CommentTabs, { CommentTab, GameTab } from "../../components/game/CommentTabs";
+import GameHeroHeader from "../../components/game/GameHeroHeader";
+import GameInfoPanel from "../../components/game/GameInfoPanel";
+import { useLayout, WEB_CONTENT_MAX_WIDTH } from "../../utils/useLayout";
 import CommentCard from "../../components/game/CommentCard";
 import CommentMenu, { CommentMenuOption } from "../../components/game/CommentMenu";
 import CommentSkeleton from "../../components/game/CommentSkeleton";
@@ -44,6 +47,8 @@ import { actionErrorMessage } from "../../utils/errors";
 //   faixa com capa e voltar → resumo (nota, nº de comentários, "Detalhes ›") →
 //   status na lista → abas Comentários | Amigos (fixas ao rolar) → lista.
 // Capa grande, sinopse, fotos e notas detalhadas ficam em "Detalhes ›".
+// NO SITE EM TELA LARGA: arte larga com capa, botões e "Amigos que jogaram" (GameHeroHeader),
+//   abas Comentários | Amigos | Notas | Sinopse e comentários em duas colunas.
 // Cada aba guarda sua lista, filtro e posição da rolagem ao alternar.
 // API: GET /reviews/game/{id}?sort=recent|useful&friends_only=&skip=&limit=20,
 //      GET /reviews/game/{id}/ratings (notas da média, inclusive de comentários escondidos),
@@ -61,6 +66,8 @@ type Row =
   | { kind: "sorts" }
   | { kind: "friends-summary"; summary: ApiGameFriendsSummary }
   | { kind: "review"; review: Review }
+  | { kind: "pair"; reviews: Review[] } // site em tela larga: dois comentários lado a lado
+  | { kind: "info"; show: "notes" | "synopsis" } // site em tela larga: abas Notas e Sinopse
   | { kind: "skeleton"; index: number }
   | { kind: "empty" }
   | { kind: "error"; message: string }
@@ -96,6 +103,10 @@ export default function DetalheJogo() {
   const { shareReview } = useShareReview();
 
   const [tab, setTab] = useState<CommentTab>("all");
+  const screenLayout = useLayout();
+  const wide = screenLayout !== "phone";
+  // Abas extras do site (Notas e Sinopse); null = mostrando os comentários
+  const [infoTab, setInfoTab] = useState<"notes" | "synopsis" | null>(null);
   const [sort, setSort] = useState<Sort>("recent");
   const [lists, setLists] = useState<Record<CommentTab, ListState>>({ all: EMPTY_LIST, friends: EMPTY_LIST });
   const [statsReviews, setStatsReviews] = useState<Review[]>([]);
@@ -228,6 +239,24 @@ export default function DetalheJogo() {
     if (!lists[next].loaded) loadPage(next, true, lists[next], sort);
   };
 
+  const changeGameTab = (next: GameTab) => {
+    if (next === "notes" || next === "synopsis") {
+      setInfoTab(next);
+      return;
+    }
+    setInfoTab(null);
+    changeTab(next);
+  };
+
+  // tocar no status já selecionado remove o jogo da lista
+  const toggleStatus = (s: LibraryStatus) => {
+    if (!game) return;
+    setStatusError(null);
+    setStatus(game.id, statuses[game.id] === s ? null : s).catch((e) =>
+      setStatusError(e.message ?? "Não foi possível atualizar sua lista.")
+    );
+  };
+
   const changeSort = (next: Sort) => {
     if (next === sort) return;
     setSort(next);
@@ -331,16 +360,19 @@ export default function DetalheJogo() {
   const current = lists[tab];
   const rows: Row[] = useMemo(() => {
     const out: Row[] = [{ kind: "tabs" }];
-    if (tab === "all") out.push({ kind: "sorts" });
-    if (tab === "friends" && friendsSummary && friendsSummary.friend_count > 0)
+    if (wide && infoTab) return [...out, { kind: "info", show: infoTab }];
+    if (tab === "all" || wide) out.push({ kind: "sorts" });
+    if (tab === "friends" && friendsSummary && friendsSummary.friend_count > 0 && !wide)
       out.push({ kind: "friends-summary", summary: friendsSummary });
-    current.items.forEach((review) => out.push({ kind: "review", review }));
+    if (wide) {
+      for (let i = 0; i < current.items.length; i += 2) out.push({ kind: "pair", reviews: current.items.slice(i, i + 2) });
+    } else current.items.forEach((review) => out.push({ kind: "review", review }));
     if (current.loading && current.items.length === 0) [0, 1, 2].forEach((index) => out.push({ kind: "skeleton", index }));
     else if (current.error && current.items.length === 0) out.push({ kind: "error", message: current.error });
     else if (current.loaded && current.items.length === 0) out.push({ kind: "empty" });
     if (current.items.length > 0 && (current.loading || (tab === "friends" && !current.hasMore))) out.push({ kind: "more" });
     return out;
-  }, [tab, current, friendsSummary]);
+  }, [tab, current, friendsSummary, wide, infoTab]);
 
   // Restaura a rolagem da aba depois que a lista dela foi desenhada
   useEffect(() => {
@@ -369,7 +401,20 @@ export default function DetalheJogo() {
     );
   }
 
-  const header = (
+  const header = wide ? (
+    <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
+      <GameHeroHeader
+        game={game}
+        headline={headline}
+        friends={friendsSummary}
+        status={statuses[game.id]}
+        showStatus={!isExpert}
+        statusError={statusError}
+        onSetStatus={toggleStatus}
+        compact={screenLayout === "tablet"}
+      />
+    </View>
+  ) : (
     <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
       <GameBanner
         title={game.title}
@@ -414,13 +459,7 @@ export default function DetalheJogo() {
             options={STATUS_OPTIONS}
             selected={statuses[game.id]}
             sidePadding={16}
-            // tocar no status já selecionado remove o jogo da lista
-            onSelect={(s) => {
-              setStatusError(null);
-              setStatus(game.id, statuses[game.id] === s ? null : s).catch((e) =>
-                setStatusError(e.message ?? "Não foi possível atualizar sua lista.")
-              );
-            }}
+            onSelect={toggleStatus}
           />
           {statusError && <Text style={[styles.inlineError, { color: colors.danger }]}>{statusError}</Text>}
         </View>
@@ -428,13 +467,63 @@ export default function DetalheJogo() {
     </View>
   );
 
+  // No site em tela larga, cada linha fica centralizada (a arte do topo ocupa a largura toda)
   const renderRow = ({ item }: { item: Row }) => {
+    const content = renderRowContent(item);
+    return wide ? <View style={styles.wideRow}>{content}</View> : content;
+  };
+
+  const composer = isMuted ? (
+    // TEXTO EDITÁVEL
+    <Tag label="Sua conta está silenciada" tone="warn" />
+  ) : (
+    <CommentComposerBar
+      avatarUrl={user?.avatarUrl ?? null}
+      avatarCrop={user?.avatarCrop}
+      name={user?.displayName || user?.username || "Você"}
+      // TEXTOS EDITÁVEIS
+      label={myReview ? "Editar seu comentário" : isExpert ? "Deixar comentário especialista" : "Escreva um comentário…"}
+      onPress={openComposer}
+      inline={wide}
+    />
+  );
+
+  const renderRowContent = (item: Row) => {
     switch (item.kind) {
       case "tabs":
         return (
-          <CommentTabs active={tab} friendCount={friendsSummary ? friendsSummary.friend_count : null} onChange={changeTab} />
+          <CommentTabs
+            active={wide && infoTab ? infoTab : tab}
+            friendCount={friendsSummary ? friendsSummary.friend_count : null}
+            onChange={changeGameTab}
+            wide={wide}
+            commentCount={stats.total}
+          />
+        );
+      case "info":
+        return <GameInfoPanel game={game} stats={stats} show={item.show} />;
+      case "pair":
+        return (
+          <View style={styles.pair}>
+            {item.reviews.map((review) => (
+              <View key={review.id} style={styles.pairCell}>
+                {renderRowContent({ kind: "review", review })}
+              </View>
+            ))}
+            {item.reviews.length === 1 && <View style={styles.pairCell} />}
+          </View>
         );
       case "sorts":
+        if (wide)
+          return (
+            <View style={styles.wideSorts}>
+              <View style={styles.pairCell}>{composer}</View>
+              <View style={[styles.pairCell, styles.wideSortPills]}>
+                {tab === "all" && <FilterPills options={SORT_OPTIONS} selected={sort} sidePadding={0} onSelect={changeSort} />}
+              </View>
+              {notice && <Text style={[styles.notice, { color: colors.success }]}>{notice}</Text>}
+            </View>
+          );
         return (
           <View style={{ paddingTop: 10 }}>
             <FilterPills options={SORT_OPTIONS} selected={sort} sidePadding={16} onSelect={changeSort} />
@@ -522,7 +611,7 @@ export default function DetalheJogo() {
     row.kind === "review" ? `r-${row.review.id}` : row.kind === "skeleton" ? `s-${row.index}` : row.kind;
 
   return (
-    <Screen>
+    <Screen webFullWidth={wide}>
       <FlatList
         ref={listRef}
         data={rows}
@@ -540,21 +629,9 @@ export default function DetalheJogo() {
         keyboardShouldPersistTaps="handled"
       />
 
-      {isMuted ? (
-        <View style={[styles.mutedBar, { borderColor: colors.cardBorder }]}>
-          {/* TEXTO EDITÁVEL */}
-          <Tag label="Sua conta está silenciada" tone="warn" />
-        </View>
-      ) : (
-        <CommentComposerBar
-          avatarUrl={user?.avatarUrl ?? null}
-          avatarCrop={user?.avatarCrop}
-          name={user?.displayName || user?.username || "Você"}
-          // TEXTOS EDITÁVEIS
-          label={myReview ? "Editar seu comentário" : isExpert ? "Deixar comentário especialista" : "Escreva um comentário…"}
-          onPress={openComposer}
-        />
-      )}
+      {/* No site em tela larga a caixa de comentar fica acima dos comentários */}
+      {!wide &&
+        (isMuted ? <View style={[styles.mutedBar, { borderColor: colors.cardBorder }]}>{composer}</View> : composer)}
       <BottomTabs />
 
       <CommentSheet
@@ -589,5 +666,11 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, textAlign: "center", lineHeight: 20 },
   outline: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 10, minHeight: 44, justifyContent: "center" },
   footerLink: { alignItems: "center", paddingVertical: 14, minHeight: 44 },
+  wideRow: { width: "100%", maxWidth: WEB_CONTENT_MAX_WIDTH + 200, alignSelf: "center", paddingHorizontal: 40 },
+  // CommentCard tem 16 px de margem dos lados: a linha devolve essa margem para alinhar com a caixa de comentar
+  pair: { flexDirection: "row", alignItems: "flex-start", marginHorizontal: -16 },
+  pairCell: { flex: 1, minWidth: 0 },
+  wideSorts: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 16, paddingTop: 14, paddingBottom: 6 },
+  wideSortPills: { alignItems: "flex-end" },
   mutedBar: { paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
 });

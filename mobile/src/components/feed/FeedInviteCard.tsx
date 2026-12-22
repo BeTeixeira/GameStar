@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { useAppTheme } from "../../theme/ThemeContext";
+import { useIsWide } from "../../utils/useLayout";
 import { api } from "../../services/api";
 import { ApiFeedGameRating, ApiFeedInviteGame, starsToApiRating } from "../../types";
 import StarRating from "../StarRating";
@@ -20,6 +21,8 @@ type Props = {
 
 export default function FeedInviteCard({ game, gameRating, height, onOpenGame }: Props) {
   const { colors } = useAppTheme();
+  // Site em tela larga: capa do jogo bem maior (o cartão tem mais altura)
+  const wide = useIsWide();
   const [stars, setStars] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -52,7 +55,7 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
       <FeedGameHeader
         title={game.title}
         coverUrl={game.cover_image_url}
-        coverHeight={Math.min(240, height * 0.32)}
+        coverHeight={wide ? Math.min(380, height * 0.46) : Math.min(240, height * 0.32)}
         rating={game.review_count > 0 ? gameRating : null}
         onPress={onOpenGame}
       />

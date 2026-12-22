@@ -13,11 +13,14 @@ import { BadgesProvider } from "../context/BadgesContext";
 import { CosmeticsProvider } from "../context/CosmeticsContext";
 import { ShareReviewProvider } from "../context/ShareReviewContext";
 import SessionScreen from "../components/SessionScreen";
+import PageSkeleton from "../components/PageSkeleton";
+import { useWebThemeVars } from "../utils/webTheme";
+import { themeById, themeColors } from "../theme/themes";
 import { identifyUser, initMonitoring, wrapRoot } from "../services/monitoring";
 import { useEffect, useState } from "react";
 import * as Font from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 initMonitoring();
 
@@ -35,11 +38,21 @@ function RootStack() {
   const { user, session, isAdmin, isExpert, canModerate } = useAuth();
 
   useEffect(() => identifyUser(user?.id ?? null), [user?.id]);
+  // Site: sem login (página inicial, entrar, criar conta) a barra de rolagem e o fundo
+  // usam as cores padrão do app; com login, as do tema da pessoa
+  useWebThemeVars(user ? colors : themeColors(themeById(null)));
   // Tema do app = o que a pessoa equipou na conta (sem login, fica o último usado no aparelho)
   const themeId = user?.themeId;
   useEffect(() => {
     if (user) setThemeId(themeId ?? null);
   }, [user, themeId, setThemeId]);
+
+  // SITE (navegador): ao recarregar a página (F5), a conta ainda está voltando da API.
+  // Se o Stack montasse agora, as telas protegidas achariam que não há login e o
+  // endereço (ex.: /jogo/123) se perderia. Então o site espera a conta antes de montar
+  // as telas. No app (Android) nada muda: o Stack monta por baixo da tela de abertura.
+  // Enquanto isso o site mostra o esqueleto da página (no lugar de uma tela vazia).
+  if (Platform.OS === "web" && session === "restoring" && !user) return <PageSkeleton withHeader />;
 
   return (
     <>
@@ -86,6 +99,10 @@ function RootStack() {
           <Stack.Screen name="admin/moderacao" />
           <Stack.Screen name="admin/pedidos" />
           <Stack.Screen name="admin/pedido/[id]" />
+        </Stack.Protected>
+        {/* Sem login: no site abre primeiro a página inicial (apresentação do app); no app, o login */}
+        <Stack.Protected guard={!user && Platform.OS === "web"}>
+          <Stack.Screen name="inicio" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

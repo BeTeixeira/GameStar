@@ -22,6 +22,7 @@ import { clearCommentDraft, loadCommentDraft, saveCommentDraft } from "../servic
 import { ApiReview, MAX_COMMENT_LENGTH, MIN_COMMENT_LENGTH, starsToApiRating } from "../types";
 import { FORBIDDEN_MESSAGE } from "../utils/errors";
 import StarRating from "./StarRating";
+import { useIsWide } from "../utils/useLayout";
 
 // ============================================================
 // JANELA DE ESCRITA DE COMENTÁRIO — usada na página do jogo e no Feed.
@@ -44,6 +45,7 @@ type Existing = { id: string; stars: number; text: string; spoiler: boolean };
 
 export default function CommentSheet({ visible, gameId, gameTitle, initialStars = 0, onClose, onSaved }: Props) {
   const { colors } = useAppTheme();
+  const wide = useIsWide();
   const { user, refreshMe } = useAuth();
   const { myReviewFor, refreshMyReviews } = useLibrary();
   const { getGame } = useGames();
@@ -136,10 +138,12 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    // Site em tela larga: em vez da aba que sobe de baixo de ponta a ponta, uma janela
+    // quadrada no meio da tela
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={close}>
+      <KeyboardAvoidingView style={[styles.overlay, wide && styles.overlayWide]} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <TouchableOpacity style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Fechar" />
-        <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.header}>
             {/* TEXTO EDITÁVEL */}
             <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
@@ -171,6 +175,7 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
                 accessibilityLabel="Texto do comentário"
                 style={[
                   styles.input,
+                  wide && styles.inputWide,
                   { color: colors.textPrimary, backgroundColor: colors.inputBackground, borderColor: colors.cardBorder },
                 ]}
               />
@@ -229,6 +234,9 @@ export default function CommentSheet({ visible, gameId, gameTitle, initialStars 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.6)" },
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, borderWidth: 1, padding: 16, gap: 12 },
+  overlayWide: { justifyContent: "center", alignItems: "center", padding: 24 },
+  sheetWide: { width: "100%", maxWidth: 540, height: 540, maxHeight: "100%", borderRadius: 18, padding: 22 },
+  inputWide: { flex: 1, minHeight: 220 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   title: { flex: 1, fontSize: 16, fontWeight: "700" },
   input: { minHeight: 120, maxHeight: 220, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14 },

@@ -223,7 +223,8 @@ class UserMeResponse(UserResponse):
     hide_library: bool = False
 
 
-MAX_FEATURED_GAMES = 3
+# Jogos favoritos do perfil ("Em destaque"): o app mostra até 6
+MAX_FEATURED_GAMES = 6
 
 
 class FeaturedGamesUpdate(BaseModel):

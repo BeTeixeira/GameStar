@@ -16,16 +16,12 @@ import FilterPills from "./FilterPills";
 import { matchesPlatforms, PLATFORM_GROUPS, platformName } from "../data/plataformas";
 import BottomTabs from "./BottomTabs";
 import { useLibrary } from "../context/LibraryContext";
+import { gameGenres } from "../utils/gameGenres";
+import { useLayout } from "../utils/useLayout";
+import CatalogVitrine from "./CatalogVitrine";
 
 type ExpertFilter = "todos" | "nao_analisados";
 
-// Gêneros da Steam ficam juntos no campo genre ("Ação, Aventura, RPG")
-export function gameGenres(g: Game): string[] {
-  return g.genre
-    .split(/[,/]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
 
 // TEXTO EDITÁVEL — filtros do catálogo do especialista
 const EXPERT_FILTERS: { value: ExpertFilter; label: string }[] = [
@@ -46,7 +42,13 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const { colors } = useAppTheme();
   const router = useRouter();
   const pathname = usePathname();
-  const params = useLocalSearchParams<{ categoria?: string; estilos?: string; plataforma?: string; plataformas?: string }>();
+  const params = useLocalSearchParams<{
+    categoria?: string;
+    estilos?: string;
+    plataforma?: string;
+    plataformas?: string;
+    busca?: string; // busca do cabeçalho do site (WebHeader)
+  }>();
   const category = params.categoria ?? "";
   const categoryStyles = useMemo(() => (params.estilos ? params.estilos.split(",").filter(Boolean) : []), [params.estilos]);
   // Filtro de plataformas, também escolhido na tela Categorias: ?plataforma=console&plataformas=xbox,switch
@@ -54,11 +56,17 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
   const platforms = useMemo(() => (params.plataformas ? params.plataformas.split(",").filter(Boolean) : []), [params.plataformas]);
   const { games, isLoading, error, refresh } = useGames();
   const { myReviewFor } = useLibrary();
-  const [query, setQuery] = useState("");
+  // No site em tela larga, a busca fica no cabeçalho (WebHeader) e chega por ?busca=
+  const screenLayout = useLayout();
+  const wide = screenLayout !== "phone";
+  const [localQuery, setQuery] = useState("");
+  const query = wide ? (params.busca ?? "") : localQuery;
   const [filter, setFilter] = useState<ExpertFilter>("todos");
   // Modo de exibição: lista (padrão) ou grade com capas, duas por linha
   const [layout, setLayout] = useState<CatalogLayout>("list");
-  const isGrid = layout === "grid";
+  // No site em tela larga a lista é sempre em grade, com mais capas por linha
+  const isGrid = wide || layout === "grid";
+  const columns = !wide ? 2 : screenLayout === "desktop" ? 6 : 4;
 
   useEffect(() => {
     loadCatalogLayout().then(setLayout);
@@ -97,8 +105,8 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
 
   // Na grade, um número ímpar de jogos deixaria o último card com a largura toda:
   // um espaço vazio (null) completa a última linha
-  const listData: (Game | null)[] =
-    isGrid && filteredGames.length % 2 === 1 ? [...filteredGames, null] : filteredGames;
+  const missing = isGrid ? (columns - (filteredGames.length % columns)) % columns : 0;
+  const listData: (Game | null)[] = missing ? [...filteredGames, ...Array<null>(missing).fill(null)] : filteredGames;
 
   const subtitle = (g: Game) => {
     const kind = g.category ? [g.category, g.styles[0]].filter(Boolean).join(", ") : gameGenres(g).slice(0, 2).join(", ");
@@ -127,14 +135,29 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
     );
   };
 
+  // SITE EM TELA LARGA, sem busca nem filtro: a vitrine (destaque + prateleiras)
+  if (wide && !expert && !query && !category && !platformGroup) {
+    return (
+      <Screen webFullWidth>
+        <CatalogVitrine
+          layout={screenLayout}
+          // "Ver tudo": abre o catálogo filtrado pela categoria (ou busca pelo gênero)
+          onSeeAll={(shelf) =>
+            router.setParams(shelf.category ? { categoria: shelf.category } : { busca: shelf.genre ?? undefined })
+          }
+        />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <TopBar />
 
       <View style={styles.content}>
         <View style={styles.searchRow}>
-          {/* TEXTO EDITÁVEL — placeholder do campo de busca */}
-          <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar jogos..." style={styles.search} />
+          {/* TEXTO EDITÁVEL — placeholder do campo de busca (no site largo, a busca fica no cabeçalho) */}
+          {!wide && <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar jogos..." style={styles.search} />}
           {/* CATEGORIAS — abre src/app/categorias.tsx, que volta com o filtro escolhido */}
           <TouchableOpacity
             onPress={openCategories}
@@ -190,6 +213,7 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
             {query ? "Resultados da busca" : category || platformGroup ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : "Jogos recomendados"}
           </Text>
           {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
+          {!wide && (
           <TouchableOpacity
             onPress={toggleLayout}
             hitSlop={10}
@@ -199,15 +223,16 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
             <Ionicons name={isGrid ? "grid" : "grid-outline"} size={14} color={isGrid ? colors.accent : colors.textSecondary} />
             <Text style={{ fontSize: 11, color: isGrid ? colors.accent : colors.textSecondary }}>Grade</Text>
           </TouchableOpacity>
+          )}
         </View>
 
         <FlatList
           // numColumns não muda em uma FlatList já montada: a key força remontar
-          key={layout}
-          numColumns={isGrid ? 2 : 1}
+          key={`${layout}-${columns}`}
+          numColumns={isGrid ? columns : 1}
           columnWrapperStyle={isGrid ? styles.gridRow : undefined}
           data={listData}
-          keyExtractor={(item) => item?.id ?? "grid-spacer"}
+          keyExtractor={(item, index) => item?.id ?? `grid-spacer-${index}`}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={

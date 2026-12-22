@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -15,13 +15,13 @@ import { useAppTheme } from "../theme/ThemeContext";
 import { ProfileImage, useAuth } from "../context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
 import { ApiError, LocalFile, api, mediaUrl } from "../services/api";
-import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, ImageCrop } from "../types";
+import { ApiFriend, EXPERT_AREAS, EXPERT_AREA_LABELS, ExpertArea, Game, ImageCrop } from "../types";
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
 import BottomTabs from "../components/BottomTabs";
 import AvatarWithBorder from "../components/AvatarWithBorder";
 import StyledName from "../components/StyledName";
-import FeaturedGames from "../components/FeaturedGames";
+import FeaturedGames, { MAX_FEATURED } from "../components/FeaturedGames";
 import FeaturedPicker from "../components/FeaturedPicker";
 import { listBadge } from "../data/profileLists";
 import { THEMES } from "../data/temas";
@@ -36,6 +36,11 @@ import ConfirmModal from "../components/ConfirmModal";
 import BadgeSlots from "../components/BadgeSlots";
 import { MAX_SLOTS, useBadges } from "../context/BadgesContext";
 import { showNotice } from "../utils/confirm";
+import { useLayout } from "../utils/useLayout";
+import { useGames } from "../context/GamesContext";
+import ProfileHero from "../components/ProfileHero";
+import ProfileHeroButton from "../components/ProfileHeroButton";
+import { memberSince } from "../utils/profileShowcase";
 
 // Tela de perfil — rota "/perfil". Cabeçalho (fundo, foto, estatísticas) +
 // edição da conta. Tudo é salvo na API em /api/v1/users/me.
@@ -217,6 +222,21 @@ export default function Perfil() {
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
+  // ---------- site em tela larga: topo largo (ProfileHero) ----------
+  const screenLayout = useLayout();
+  const wide = screenLayout !== "phone";
+  const { getGame } = useGames();
+  const scrollRef = useRef<ScrollView>(null);
+  // "Editar perfil" rola até "Dados pessoais" (posição da coluna + posição da seção nela)
+  const columnY = useRef(0);
+  const personalDataY = useRef(0);
+  const myRatings = useMemo(() => new Map(myReviews.map((r) => [r.gameId, r.rating])), [myReviews]);
+  // Site: só os favoritos que a pessoa escolheu (até 6); as casas que faltam viram "+ Adicionar"
+  const favorites = useMemo(
+    () => (user?.featuredGameIds ?? []).map((id) => getGame(id)).filter((g): g is Game => !!g).slice(0, MAX_FEATURED),
+    [getGame, user?.featuredGameIds]
+  );
+
   if (!user) return null;
 
   const shownName = user.displayName || user.username;
@@ -396,12 +416,77 @@ export default function Perfil() {
     }
   }
 
+  const since = memberSince(user.createdAt);
+  const expertTag = isExpert ? (
+    <View style={[styles.expertTag, { backgroundColor: colors.accent, alignSelf: wide ? "flex-start" : undefined }]}>
+      <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
+      <Text style={[styles.expertTagText, { color: colors.onAccent }]}>
+        Especialista{user.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
+      </Text>
+    </View>
+  ) : null;
+
   return (
-    <Screen>
+    <Screen webFullWidth={wide}>
       <TopBar />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={wide ? styles.wideContent : styles.content} keyboardShouldPersistTaps="handled">
+        {/* ================= SITE EM TELA LARGA: TOPO LARGO ================= */}
+        {wide && (
+          <ProfileHero
+            layout={screenLayout}
+            bannerUri={bannerUri}
+            bannerCrop={user.bannerCrop}
+            onChangeBanner={() => changeImage("banner")}
+            onAdjustBanner={user.bannerUrl ? () => adjustCurrent("banner") : undefined}
+            avatarUrl={user.avatarUrl}
+            avatarCrop={user.avatarCrop}
+            borderId={user.borderId}
+            onChangeAvatar={() => changeImage("avatar")}
+            onAdjustAvatar={user.avatarUrl ? () => adjustCurrent("avatar") : undefined}
+            uploading={uploading}
+            name={shownName}
+            nameStyleId={user.nameStyleId}
+            // TEXTO EDITÁVEL
+            subtitle={`@${user.username}${since ? ` · desde ${since}` : ""}`}
+            tags={expertTag}
+            bio={user.bio}
+            badges={badgeSlots.filter((id): id is string => !!id)}
+            stats={[
+              { value: myReviews.length, label: "Avaliações" },
+              isExpert
+                ? { value: user.followersCount, label: "Seguidores" }
+                : { value: Object.keys(statuses).length, label: "Na minha lista" },
+              ...(isExpert ? [] : [{ value: friendsCount ?? "–", label: "Amigos" }]),
+            ]}
+            actions={
+              <>
+                <ProfileHeroButton
+                  // TEXTO EDITÁVEL
+                  label={isExpert ? "Ver como meus seguidores me veem" : "Ver como os outros me veem"}
+                  icon="eye-outline"
+                  onPress={() => router.push(`/perfil-publico/${user.id}`)}
+                />
+                <ProfileHeroButton
+                  label="Editar perfil"
+                  icon="create-outline"
+                  filled
+                  onPress={() => scrollRef.current?.scrollTo({ y: columnY.current + personalDataY.current, animated: true })}
+                />
+              </>
+            }
+            featured={favorites}
+            addSlots={MAX_FEATURED - favorites.length}
+            statuses={statuses}
+            ratingFor={(gameId) => myRatings.get(gameId)}
+            onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            onEditFeatured={() => setFeaturedOpen(true)}
+          />
+        )}
+
+        <View style={wide ? styles.wideColumn : undefined} onLayout={(e) => (columnY.current = e.nativeEvent.layout.y)}>
         {/* ================= CABEÇALHO: FUNDO + FOTO ================= */}
+        {!wide && (
         <View style={[styles.headerCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -460,14 +545,7 @@ export default function Perfil() {
               )}
             </View>
             {/* TAG ESPECIALISTA — só aparece para contas especialistas. Texto/ícone editáveis aqui. */}
-            {isExpert && (
-              <View style={[styles.expertTag, { backgroundColor: colors.accent }]}>
-                <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
-                <Text style={[styles.expertTagText, { color: colors.onAccent }]}>
-                  Especialista{user.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
-                </Text>
-              </View>
-            )}
+            {expertTag}
             <Text style={{ fontSize: 12, color: colors.textSecondary }}>@{user.username}</Text>
             {/* ID da conta (selecionável): o admin usa para tornar a conta especialista */}
             <Text selectable style={{ fontSize: 10, color: colors.textSecondary, marginTop: 2 }}>
@@ -488,6 +566,7 @@ export default function Perfil() {
             </View>
           </View>
         </View>
+        )}
 
         {/* FOTO E FUNDO — toque para trocar, segure para ajustar ou remover. TEXTO EDITÁVEL */}
         <Text style={[styles.helper, styles.imageHint, { color: colors.textSecondary }]}>
@@ -502,6 +581,7 @@ export default function Perfil() {
 
         {/* ATALHO DE NAVEGAÇÃO — ver o próprio perfil como os outros veem (tela /perfil-publico/[id]).
             O pedido para virar especialista fica mais abaixo, depois dos dados pessoais. TEXTO EDITÁVEL */}
+        {!wide && (
         <TouchableOpacity
           onPress={() => router.push(`/perfil-publico/${user.id}`)}
           style={[styles.outlineButton, { borderColor: colors.accent, marginBottom: 12 }]}
@@ -511,8 +591,10 @@ export default function Perfil() {
             {isExpert ? "Ver como meus seguidores me veem" : "Ver como os outros me veem"}
           </Text>
         </TouchableOpacity>
+        )}
 
         {/* ================= EM DESTAQUE (até 3 jogos no topo do perfil) ================= */}
+        {!wide && (
         <View style={styles.featured}>
           <FeaturedGames
             gameIds={user.featuredGameIds}
@@ -521,6 +603,7 @@ export default function Perfil() {
             onEdit={() => setFeaturedOpen(true)}
           />
         </View>
+        )}
 
         {/* ================= BADGES EQUIPADAS (até 6) ================= */}
         <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline">
@@ -570,6 +653,7 @@ export default function Perfil() {
         </SectionCard>
 
         {/* ================= 2. DADOS PESSOAIS ================= */}
+        <View onLayout={(e) => (personalDataY.current = e.nativeEvent.layout.y)} />
         <SectionCard title="Dados pessoais" icon="person-outline">
           <ProfileField
             label="Nome de exibição"
@@ -795,6 +879,7 @@ export default function Perfil() {
             <Text style={{ fontSize: 12, color: colors.danger, fontWeight: "600" }}>Excluir minha conta</Text>
           </TouchableOpacity>
         </SectionCard>
+        </View>
       </ScrollView>
       <BottomTabs />
 
@@ -910,6 +995,9 @@ function SwitchRow({ label, value, onChange, disabled = false }: SwitchRowProps)
 
 const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 32 },
+  // site em tela larga: topo largo e, embaixo, as seções numa coluna centralizada
+  wideContent: { paddingBottom: 48 },
+  wideColumn: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 16, paddingTop: 28 },
   headerCard: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginBottom: 12 },
   // Fundo na proporção BANNER_RATIO (3:2, a mesma da tela "Ajustar fundo")
   banner: { aspectRatio: BANNER_RATIO, justifyContent: "center", alignItems: "center", overflow: "hidden" },

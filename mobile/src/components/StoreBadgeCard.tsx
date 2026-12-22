@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { Badge } from "../data/badges";
 import BadgeImage from "./BadgeImage";
 
@@ -16,6 +17,7 @@ type Props = {
 // "Você tem" (já resgatada) e "Equipada" (está no perfil).
 export default function StoreBadgeCard({ badge, owned, equipped, onPress }: Props) {
   const { colors } = useAppTheme();
+  const wide = useIsWide();
   const action = equipped ? "Equipada" : owned ? "Você tem" : "Resgatar";
 
   return (
@@ -26,8 +28,8 @@ export default function StoreBadgeCard({ badge, owned, equipped, onPress }: Prop
       accessibilityLabel={`${badge.name}, ${action}`}
       style={[styles.card, { backgroundColor: colors.card, borderColor: equipped ? colors.star : colors.cardBorder }]}
     >
-      <View style={[styles.imageBox, { backgroundColor: colors.inputBackground }]}>
-        <BadgeImage id={badge.id} size={84} />
+      <View style={[styles.imageBox, wide && { height: 88 }, { backgroundColor: colors.inputBackground }]}>
+        <BadgeImage id={badge.id} size={wide ? 64 : 84} />
       </View>
       <Text numberOfLines={2} style={[styles.name, { color: colors.textPrimary }]}>
         {badge.name}

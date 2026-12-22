@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, FlatList, Switch, ActivityIndicator, TouchableOpacity, StyleSheet } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, FlatList, Switch, ActivityIndicator, TouchableOpacity, StyleSheet, Platform, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import StarField from "../components/StarField";
 import { useRouter } from "expo-router";
 import Screen from "../components/Screen";
 import TopBar from "../components/TopBar";
@@ -14,6 +16,7 @@ import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import { loadFeedInvites, saveFeedInvites } from "../services/preferences";
 import { ApiFeedGameRating, ApiFeedInviteGame, ApiFeedPage, ApiReview, ReportReason } from "../types";
+import { useIsWide, WebPressState } from "../utils/useLayout";
 import { actionErrorMessage } from "../utils/errors";
 
 // ============================================================
@@ -38,6 +41,15 @@ export default function Feed() {
   const canComment = user?.isMuted !== true;
 
   const [height, setHeight] = useState(0);
+  // Site em tela larga: um cartão por vez, centralizado, sobre o céu de estrelas do tema.
+  // A rodinha do mouse, as setas do teclado e os botões ▲▼ passam para o cartão seguinte
+  // (cada passo para certinho no centro, como o deslizar do celular).
+  const wide = useIsWide();
+  const cardHeight = wide ? Math.min(height - 2 * WIDE_GAP, WIDE_CARD_MAX_HEIGHT) : height;
+  const [current, setCurrent] = useState(0);
+  const currentRef = useRef(0);
+  const wheelLock = useRef(0);
+  const wideCell = useMemo(() => makeWideCell(height), [height]);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [invites, setInvites] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -52,6 +64,65 @@ export default function Feed() {
   // Posição da sessão: semente da rodada, página e número da rodada (para chaves únicas)
   const cursor = useRef({ seed: newSeed(), page: 0, round: 0, busy: false, generation: 0 });
   const listRef = useRef<FlatList<Entry>>(null);
+  const entriesRef = useRef<Entry[]>([]);
+  entriesRef.current = entries;
+
+  // Site: vai para o cartão anterior/seguinte e centraliza
+  const goTo = useCallback((index: number) => {
+    const last = entriesRef.current.length - 1;
+    if (last < 0) return;
+    const next = Math.max(0, Math.min(index, last));
+    currentRef.current = next;
+    setCurrent(next);
+    listRef.current?.scrollToIndex({ index: next, animated: true });
+  }, []);
+
+  // Site: rodinha do mouse e teclado (↑ ↓ PageUp PageDown) andam um cartão por vez
+  useEffect(() => {
+    if (!wide || Platform.OS !== "web" || height === 0) return;
+    const node = (listRef.current as unknown as { getScrollableNode?: () => HTMLElement } | null)?.getScrollableNode?.();
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now < wheelLock.current) return; // um gesto de rodinha = um cartão
+      wheelLock.current = now + 650;
+      goTo(currentRef.current + (e.deltaY > 0 ? 1 : -1));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (e.key === "ArrowDown" || e.key === "PageDown") {
+        e.preventDefault();
+        goTo(currentRef.current + 1);
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        e.preventDefault();
+        goTo(currentRef.current - 1);
+      }
+    };
+    // Se a página rolar por outro motivo (barra de rolagem, foco num botão ao fechar uma
+    // janela), quando a rolagem para o feed volta a centralizar o cartão mais próximo
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const index = Math.round(node.scrollTop / height);
+        currentRef.current = index;
+        setCurrent(index);
+        if (Math.abs(node.scrollTop - index * height) > 2) node.scrollTo({ top: index * height, behavior: "smooth" });
+      }, 180);
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    node.addEventListener("scroll", onScroll);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(settle);
+      node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [wide, height, goTo]);
 
   useEffect(() => {
     loadFeedInvites().then(setInvites);
@@ -120,6 +191,8 @@ export default function Feed() {
     setEntries([]);
     setInvites(nextInvites);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    currentRef.current = 0;
+    setCurrent(0);
   };
 
   const toggleInvites = (value: boolean) => {
@@ -143,13 +216,13 @@ export default function Feed() {
   };
 
   const renderItem = ({ item }: { item: Entry }) => {
-    if (item.kind === "end") return <FeedEndCard height={height} />;
+    if (item.kind === "end") return <FeedEndCard height={cardHeight} />;
     if (item.kind === "invite")
       return (
         <FeedInviteCard
           game={item.game}
           gameRating={item.rating}
-          height={height}
+          height={cardHeight}
           onOpenGame={() => router.push(`/jogo/${item.game.id}`)}
         />
       );
@@ -158,7 +231,7 @@ export default function Feed() {
       <FeedReviewCard
         review={review}
         gameRating={item.rating}
-        height={height}
+        height={cardHeight}
         reported={reportedIds.includes(review.id)}
         canComment={canComment}
         onComment={() => setCommentTarget({ gameId: review.game_id, gameTitle: review.game_title ?? "Jogo" })}
@@ -173,7 +246,8 @@ export default function Feed() {
   };
 
   return (
-    <Screen>
+    // Site: céu de estrelas do tema atrás dos cartões (no celular cada cartão cobre a tela)
+    <Screen webBackground={<StarField count={160} />}>
       <TopBar />
       <View style={[styles.header, { borderColor: colors.cardBorder }]}>
         {/* TEXTOS EDITÁVEIS */}
@@ -200,12 +274,19 @@ export default function Feed() {
             data={entries}
             keyExtractor={(item) => item.key}
             renderItem={renderItem}
-            pagingEnabled
-            snapToInterval={height}
+            pagingEnabled={!wide}
+            snapToInterval={wide ? undefined : height}
             snapToAlignment="start"
             decelerationRate="fast"
             showsVerticalScrollIndicator={false}
+            CellRendererComponent={wide ? wideCell : undefined}
+            // Site: cada cartão ocupa a altura toda da área (o cartão fica no meio dela)
             getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
+            onMomentumScrollEnd={(e) => {
+              const index = Math.round(e.nativeEvent.contentOffset.y / height);
+              currentRef.current = index;
+              setCurrent(index);
+            }}
             onEndReached={loadMore}
             onEndReachedThreshold={2}
             windowSize={5}
@@ -237,6 +318,13 @@ export default function Feed() {
             }
           />
         )}
+        {wide && entries.length > 1 && (
+          // Setas para subir e descer um cartão (ao lado do cartão)
+          <View style={styles.arrows}>
+            <FeedArrow icon="chevron-up" label="Cartão anterior" disabled={current <= 0} onPress={() => goTo(current - 1)} />
+            <FeedArrow icon="chevron-down" label="Próximo cartão" disabled={current >= entries.length - 1} onPress={() => goTo(current + 1)} />
+          </View>
+        )}
       </View>
 
       {commentTarget && (
@@ -259,7 +347,49 @@ export default function Feed() {
   );
 }
 
+// Site em tela larga: altura máxima de cada cartão e o espaço entre eles
+const WIDE_CARD_MAX_HEIGHT = 720;
+const WIDE_GAP = 20;
+
+// Cada cartão do feed no site: largura de celular, cantos arredondados, no meio da altura.
+// O espaço do cartão tem a altura toda da área, para cada passo parar com ele centralizado.
+function makeWideCell(slotHeight: number) {
+  return function WideCell({ style, children, ...rest }: React.ComponentProps<typeof View>) {
+    return (
+      <View {...rest} style={[style, styles.wideSlot, { height: slotHeight }]}>
+        <View style={styles.wideCell}>{children}</View>
+      </View>
+    );
+  };
+}
+
+function FeedArrow({ icon, label, disabled, onPress }: { icon: "chevron-up" | "chevron-down"; label: string; disabled: boolean; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
+      {({ hovered }: WebPressState) => (
+        <View
+          style={[
+            styles.arrow,
+            {
+              backgroundColor: hovered && !disabled ? colors.accent : colors.card,
+              borderColor: colors.cardBorder,
+              opacity: disabled ? 0.35 : 1,
+            },
+          ]}
+        >
+          <Ionicons name={icon} size={22} color={hovered && !disabled ? colors.onAccent : colors.textPrimary} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  wideSlot: { justifyContent: "center", alignItems: "center", paddingHorizontal: 16 },
+  wideCell: { width: "100%", maxWidth: 600, borderRadius: 16, overflow: "hidden" },
+  arrows: { position: "absolute", right: 24, top: 0, bottom: 0, justifyContent: "center", gap: 12 },
+  arrow: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   header: {
     flexDirection: "row",
     alignItems: "center",

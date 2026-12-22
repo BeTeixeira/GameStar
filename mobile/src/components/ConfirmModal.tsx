@@ -66,7 +66,8 @@ export default function ConfirmModal({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: 24 },
-  box: { borderWidth: 1, borderRadius: 14, padding: 16 },
+  // largura máxima: no site a caixa fica pequena e no meio da tela, não de ponta a ponta
+  box: { width: "100%", maxWidth: 420, alignSelf: "center", borderWidth: 1, borderRadius: 14, padding: 16 },
   title: { fontSize: 15, fontWeight: "700", marginBottom: 6 },
   message: { fontSize: 12, lineHeight: 18, marginBottom: 12 },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 },
