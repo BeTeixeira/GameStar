@@ -29,7 +29,7 @@ export default function BadgeSheet({ badge, owned, inProfile, slotsFull, onClose
   if (!badge) return null;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fechar" />
       <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={[styles.grabber, { backgroundColor: colors.cardBorder }]} />

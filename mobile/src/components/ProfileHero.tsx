@@ -52,6 +52,8 @@ export default function ProfileHero(props: Props) {
   const { colors } = useAppTheme();
   const { layout, featured, statuses, ratingFor, onOpenGame } = props;
   const columns = layout === "desktop" ? 9 : 5;
+  // Largura de cada capa dos favoritos: a fileira (até 6) fica centralizada na tela
+  const favWidth = layout === "desktop" ? 150 : 112;
   const avatarSize = layout === "desktop" ? 136 : 112;
   const { width: bannerWidth } = useWindowDimensions();
   const shown = featured.slice(0, columns);
@@ -193,6 +195,7 @@ export default function ProfileHero(props: Props) {
                     inList={!!statuses[g.id]}
                     myRating={ratingFor(g.id)}
                     onPress={() => onOpenGame(g.id)}
+                    width={favWidth}
                   />
                 ))}
                 {/* casas vazias com "+": abrem a escolha dos favoritos */}
@@ -200,7 +203,7 @@ export default function ProfileHero(props: Props) {
                   <Pressable
                     key={`add-${i}`}
                     onPress={props.onEditFeatured}
-                    style={{ flex: 1 }}
+                    style={{ width: favWidth }}
                     accessibilityRole="button"
                     accessibilityLabel="Adicionar jogo favorito"
                   >
@@ -212,9 +215,6 @@ export default function ProfileHero(props: Props) {
                       </View>
                     )}
                   </Pressable>
-                ))}
-                {Array.from({ length: Math.max(0, columns - shown.length - (props.addSlots ?? 0)) }, (_, i) => (
-                  <View key={`blank-${i}`} style={{ flex: 1 }} />
                 ))}
               </View>
             )}
@@ -269,5 +269,5 @@ const styles = StyleSheet.create({
   featured: { gap: 12 },
   featuredHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   featuredTitle: { fontSize: 18, fontWeight: "700" },
-  covers: { flexDirection: "row", gap: 16 },
+  covers: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 18 },
 });

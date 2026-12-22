@@ -74,7 +74,7 @@ export default function CosmeticSheet({ item, onClose }: Props) {
   const isDefault = (item.kind === "theme" && item.id === "uv") || (item.kind === "name" && item.id === "padrao");
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Fechar" />
       <View style={[styles.sheet, wide && styles.sheetWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={[styles.grabber, { backgroundColor: colors.accent }]} />

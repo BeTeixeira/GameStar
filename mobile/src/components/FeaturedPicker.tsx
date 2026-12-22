@@ -3,6 +3,7 @@ import { FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } 
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../theme/ThemeContext";
+import { useIsWide } from "../utils/useLayout";
 import { useGames } from "../context/GamesContext";
 import { useLibrary } from "../context/LibraryContext";
 import { Game } from "../types";
@@ -28,6 +29,9 @@ const normalize = (text: string) =>
 // A busca mostra primeiro os jogos da sua lista; digitando, procura no catálogo inteiro.
 export default function FeaturedPicker({ visible, initial, saving, error, onCancel, onSave }: Props) {
   const { colors } = useAppTheme();
+  // Site em tela larga: conteúdo numa coluna central e as 6 casas numa linha só (menores),
+  // para sobrar espaço para a busca e a lista de jogos
+  const wide = useIsWide();
   const { games, getGame } = useGames();
   const { statuses } = useLibrary();
   const [picked, setPicked] = useState<string[]>(initial);
@@ -57,6 +61,7 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
       <View style={[styles.root, { backgroundColor: colors.background }]}>
+        <View style={[styles.column, wide && styles.columnWide]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={onCancel} hitSlop={8}>
             <Ionicons name="close" size={24} color={colors.textPrimary} />
@@ -67,11 +72,11 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
         </View>
 
         {/* CASAS 1º A 6º */}
-        <View style={styles.slots}>
+        <View style={[styles.slots, wide && styles.slotsWide]}>
           {Array.from({ length: MAX_FEATURED }, (_, index) => {
             const game = picked[index] ? getGame(picked[index]) : undefined;
             return (
-              <View key={index} style={[styles.slot, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <View key={index} style={[styles.slot, wide && styles.slotWide, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
                 <Text style={[styles.position, { color: colors.star }]}>{index + 1}º</Text>
                 <View style={[styles.slotCover, { backgroundColor: colors.inputBackground }]}>
                   {game?.image ? (
@@ -116,7 +121,7 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
         />
         {/* TEXTO EDITÁVEL */}
         <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 6 }}>
-          {full ? "As 3 casas estão cheias: tire um jogo para trocar." : query ? "Resultados do catálogo" : "Jogos da sua lista"}
+          {full ? `As ${MAX_FEATURED} casas estão cheias: tire um jogo para trocar.` : query ? "Resultados do catálogo" : "Jogos da sua lista"}
         </Text>
 
         <FlatList
@@ -147,7 +152,8 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
         />
 
         {error && <Text style={{ fontSize: 12, color: colors.danger, marginBottom: 6 }}>{error}</Text>}
-        <AccentButton label="Salvar destaques" icon="checkmark" busy={saving} onPress={() => onSave(picked)} />
+        <AccentButton label="Salvar favoritos" icon="checkmark" busy={saving} onPress={() => onSave(picked)} />
+        </View>
       </View>
     </Modal>
   );
@@ -155,6 +161,10 @@ export default function FeaturedPicker({ visible, initial, saving, error, onCanc
 
 const styles = StyleSheet.create({
   root: { flex: 1, padding: 16, paddingTop: 40 },
+  column: { flex: 1, width: "100%" },
+  columnWide: { maxWidth: 760, alignSelf: "center", paddingTop: 8 },
+  slotsWide: { flexWrap: "nowrap", columnGap: 10 },
+  slotWide: { width: undefined, flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   title: { fontSize: 17, fontWeight: "700" },
   // 6 casas em 2 linhas de 3
