@@ -11,7 +11,7 @@ type Props = {
   inList: boolean; // ✓ roxo no canto: o jogo está na lista do usuário
   myRating?: number; // nota que o usuário deu (1–5), se avaliou
   onPress: () => void;
-  // Catálogo: com isto, o canto mostra um "+" que coloca o jogo em "Quero jogar"
+  // Catálogo: com isto, o canto mostra um "+" (ao passar o mouse) que coloca o jogo em "Quero jogar"
   onAdd?: () => void;
   // Largura fixa (prateleira que rola para o lado). Sem ela, as capas dividem a linha.
   width?: number;
@@ -47,8 +47,10 @@ export default function ShelfCover({ game, inList, myRating, onPress, onAdd, wid
                 <Ionicons name="checkmark" size={12} color={colors.onAccent} />
               </View>
             ) : (
-              onAdd && (
-                // "+": coloca em "Quero jogar" sem abrir o jogo
+              onAdd &&
+              hovered && (
+                // "+": coloca em "Quero jogar" sem abrir o jogo. Só aparece com o mouse em
+                // cima da capa, para as prateleiras ficarem limpas
                 <Pressable
                   onPress={onAdd}
                   hitSlop={6}
