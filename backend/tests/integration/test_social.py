@@ -309,3 +309,19 @@ async def test_game_friends_full_list_has_status_and_rating(
     assert by_name["bia"]["status"] == "playing"
     assert by_name["bia"]["rating"] is not None
     assert by_name["caio"]["rating"] is None
+
+
+async def test_game_friends_ignores_who_only_wants_to_play(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    (game,) = await _games(client, db_session)
+    ana, bia, caio = await _people(client, "ana", "bia", "caio")
+    await _befriend(client, ana, bia)
+    await _befriend(client, ana, caio)
+    await _set_status(client, bia, game, "plan_to_play")
+    await _set_status(client, caio, game, "plan_to_play")
+    await _review(client, caio, game)
+
+    summary = await _get(client, ana, f"/games/{game}/friends")
+    assert [f["username"] for f in summary["friends"]] == ["caio"]
+    assert summary["friend_count"] == 1

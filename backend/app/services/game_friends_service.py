@@ -69,7 +69,9 @@ class GameFriendsService:
 
         ratings = await self._reviews.ratings_by_users(game_id, list(by_id))
         entries = await self._library.list_for_game(game_id, list(by_id))
-        involved = {user_id for user_id, _ in ratings} | {e.user_id for e in entries}
+        # "Jogar depois" não é ter jogado: só conta se a pessoa também avaliou
+        played = {e.user_id for e in entries if e.status != LibraryStatus.plan_to_play}
+        involved = {user_id for user_id, _ in ratings} | played
         average = round(sum(r for _, r in ratings) / len(ratings), 2) if ratings else None
         playing = sum(1 for e in entries if e.status == LibraryStatus.playing)
         shown = [by_id[i] for i in by_id if i in involved][:limit]
