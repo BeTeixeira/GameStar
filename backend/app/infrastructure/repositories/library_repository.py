@@ -1,7 +1,8 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.domain.interfaces.library_repository import AbstractLibraryRepository
 from app.domain.models.library_entry import LibraryEntry, LibraryStatus
@@ -36,6 +37,35 @@ class LibraryRepository(AbstractLibraryRepository):
             select(LibraryEntry).where(
                 LibraryEntry.game_id == game_id, LibraryEntry.user_id.in_(user_ids)
             )
+        )
+        return list(result.scalars().all())
+
+    async def latest_playing(self, user_ids: list[uuid.UUID], limit: int) -> list[LibraryEntry]:
+        if not user_ids:
+            return []
+        # created_at e id desempatam quando duas marcações caem no mesmo segundo
+        newest_first = (
+            LibraryEntry.updated_at.desc(),
+            LibraryEntry.created_at.desc(),
+            LibraryEntry.id,
+        )
+        ranked = (
+            select(
+                LibraryEntry.id,
+                func.row_number()
+                .over(partition_by=LibraryEntry.user_id, order_by=newest_first)
+                .label("position"),
+            )
+            .where(LibraryEntry.user_id.in_(user_ids), LibraryEntry.status == LibraryStatus.playing)
+            .subquery()
+        )
+        result = await self._session.execute(
+            select(LibraryEntry)
+            .options(selectinload(LibraryEntry.game))
+            .join(ranked, ranked.c.id == LibraryEntry.id)
+            .where(ranked.c.position == 1)
+            .order_by(*newest_first)
+            .limit(limit)
         )
         return list(result.scalars().all())
 

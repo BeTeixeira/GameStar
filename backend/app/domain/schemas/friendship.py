@@ -33,6 +33,8 @@ class FriendRequestResponse(BaseModel):
     direction: Literal["incoming", "outgoing"]
     user: FriendUser
     created_at: datetime
+    # Só no pedido recebido: no enviado, revelaria os amigos de quem ainda não aceitou
+    mutual_count: int | None = None
 
 
 class FriendRequestResult(BaseModel):

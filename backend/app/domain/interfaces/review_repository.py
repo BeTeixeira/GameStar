@@ -1,6 +1,7 @@
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
 
 from app.domain.models.review import Review
@@ -94,10 +95,33 @@ class AbstractReviewRepository(ABC):
 
     @abstractmethod
     async def list_feed_ids(
-        self, exclude_user_id: uuid.UUID, audience: CommentAudience | None = None
+        self,
+        exclude_user_id: uuid.UUID,
+        audience: CommentAudience | None = None,
+        *,
+        author_ids: list[uuid.UUID] | None = None,
+        experts_only: bool = False,
     ) -> list[uuid.UUID]:
         """Ids dos comentários com texto, de contas ativas e de outros usuários, por id.
-        audience esconde os comentários que o leitor não pode ver (None = sem filtro)."""
+        audience esconde os comentários que o leitor não pode ver (None = sem filtro).
+        author_ids limita a essas pessoas; experts_only, a contas de especialista."""
+
+    @abstractmethod
+    async def most_commented(
+        self,
+        since: datetime,
+        *,
+        limit: int,
+        audience: CommentAudience,
+        author_ids: list[uuid.UUID] | None = None,
+    ) -> list[tuple[uuid.UUID, int]]:
+        """(jogo, comentários com texto desde `since`), do mais comentado para o menos."""
+
+    @abstractmethod
+    async def experts_by_games(
+        self, game_ids: list[uuid.UUID], *, exclude: list[uuid.UUID], limit: int
+    ) -> list[tuple[uuid.UUID, int]]:
+        """(especialista ativo, quantos desses jogos avaliou), do maior para o menor."""
 
     @abstractmethod
     async def get_many(self, review_ids: list[uuid.UUID]) -> list[Review]:

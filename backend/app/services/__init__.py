@@ -13,6 +13,7 @@ from app.services.moderation_service import ModerationService
 from app.services.notification_service import NotificationService
 from app.services.review_service import ReviewService
 from app.services.showcase_service import ShowcaseService
+from app.services.social_service import SocialService
 from app.services.steam_import_service import SteamImportService
 from app.services.user_service import UserService
 
@@ -30,6 +31,7 @@ __all__ = [
     "BadgeService",
     "ShowcaseService",
     "CosmeticService",
+    "SocialService",
     "SteamImportService",
     "IgdbImportService",
     "FeedService",

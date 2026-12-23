@@ -146,6 +146,8 @@ async def test_friends_summary(client: AsyncClient, db_session: AsyncSession) ->
         "friend_average": None,
         "playing_now": 0,
         "friends": [],
+        "completed_count": 0,
+        "completed_by": [],
     }
 
     commenter, player, idle = await _user(client), await _user(client), await _user(client)

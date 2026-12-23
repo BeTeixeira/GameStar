@@ -55,6 +55,17 @@ class FriendshipRepository(AbstractFriendshipRepository):
         )
         return list(result.scalars().all())
 
+    async def accepted_pairs(self, user_ids: set[uuid.UUID]) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        if not user_ids:
+            return []
+        result = await self._session.execute(
+            select(Friendship.requester_id, Friendship.addressee_id).where(
+                Friendship.status == FriendshipStatus.accepted,
+                or_(Friendship.requester_id.in_(user_ids), Friendship.addressee_id.in_(user_ids)),
+            )
+        )
+        return [(requester, addressee) for requester, addressee in result.all()]
+
     async def create(self, requester_id: uuid.UUID, addressee_id: uuid.UUID) -> Friendship:
         friendship = Friendship(requester_id=requester_id, addressee_id=addressee_id)
         self._session.add(friendship)

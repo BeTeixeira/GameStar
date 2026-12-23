@@ -51,6 +51,7 @@ from app.services import (
     NotificationService,
     ReviewService,
     ShowcaseService,
+    SocialService,
     SteamImportService,
     UserService,
 )
@@ -192,6 +193,17 @@ def get_game_friends_service(session: DbSession) -> GameFriendsService:
     )
 
 
+def get_social_service(session: DbSession) -> SocialService:
+    return SocialService(
+        FriendshipRepository(session),
+        LibraryRepository(session),
+        ReviewRepository(session),
+        GameRepository(session),
+        UserRepository(session),
+        FollowRepository(session),
+    )
+
+
 def get_expert_request_service(
     session: DbSession, notifications: NotificationServiceDep
 ) -> ExpertRequestService:
@@ -218,6 +230,7 @@ BadgeServiceDep = Annotated[BadgeService, Depends(get_badge_service)]
 ShowcaseServiceDep = Annotated[ShowcaseService, Depends(get_showcase_service)]
 CosmeticServiceDep = Annotated[CosmeticService, Depends(get_cosmetic_service)]
 FriendshipServiceDep = Annotated[FriendshipService, Depends(get_friendship_service)]
+SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 FollowServiceDep = Annotated[FollowService, Depends(get_follow_service)]
 
 

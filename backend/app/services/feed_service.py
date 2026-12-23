@@ -1,16 +1,24 @@
 import random
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 
 from app.domain.interfaces.friendship_repository import AbstractFriendshipRepository
 from app.domain.interfaces.game_repository import AbstractGameRepository
-from app.domain.interfaces.review_repository import AbstractReviewRepository, GameRatingSummary
+from app.domain.interfaces.review_repository import (
+    AbstractReviewRepository,
+    GameRatingSummary,
+    ReviewLikes,
+)
 from app.domain.models.game import Game
 from app.domain.models.review import Review
 from app.domain.models.user import User
+from app.services.game_friends_service import accepted_friends
 from app.services.profile_privacy import comment_audience
 
 FEED_PAGE_SIZE = 10
+# all = tudo; friends = só amigos; experts = só contas de especialista
+FeedScope = Literal["all", "friends", "experts"]
 # Convite para avaliar entra depois destes comentários da página (posição 1..10)
 INVITE_AFTER = (5, 10)
 
@@ -27,6 +35,7 @@ class FeedEntry:
 class FeedResult:
     entries: list[FeedEntry]
     has_more: bool
+    likes: ReviewLikes = field(default_factory=ReviewLikes)
 
 
 def _game_id(entry: FeedEntry) -> uuid.UUID | None:
@@ -53,11 +62,18 @@ class FeedService:
         self._games = games
         self._friendships = friendships
 
-    async def get_page(self, viewer: User, *, seed: int, page: int, invites: bool) -> FeedResult:
+    async def get_page(
+        self, viewer: User, *, seed: int, page: int, invites: bool, scope: FeedScope = "all"
+    ) -> FeedResult:
         viewer_id = viewer.id
         # comentários escondidos (perfil privado) só aparecem para amigos e moderação
         audience = await comment_audience(self._friendships, viewer)
-        ids = await self._reviews.list_feed_ids(viewer_id, audience)
+        author_ids: list[uuid.UUID] | None = None
+        if scope == "friends":
+            author_ids = [f.id for f in await accepted_friends(self._friendships, viewer_id)]
+        ids = await self._reviews.list_feed_ids(
+            viewer_id, audience, author_ids=author_ids, experts_only=scope == "experts"
+        )
         random.Random(seed).shuffle(ids)
         start = page * FEED_PAGE_SIZE
         page_ids = ids[start : start + FEED_PAGE_SIZE]
@@ -69,7 +85,8 @@ class FeedService:
         if invites and entries:
             entries = await self._with_invites(entries, viewer_id, seed, page, has_more)
         await self._attach_ratings(entries)
-        return FeedResult(entries=entries, has_more=has_more)
+        likes = await self._reviews.like_stats(page_ids, viewer_id)
+        return FeedResult(entries=entries, has_more=has_more, likes=likes)
 
     async def _attach_ratings(self, entries: list[FeedEntry]) -> None:
         """Nota do jogo de cada tela (a mesma da página do jogo)."""

@@ -4,6 +4,7 @@ from app.api.dependencies import CurrentUserFull, FeedServiceDep
 from app.api.v1.endpoints.reviews import to_review_response
 from app.domain.interfaces.review_repository import GameRatingSummary
 from app.domain.schemas.feed import FeedGameRating, FeedInviteGame, FeedItem, FeedPage
+from app.services.feed_service import FeedScope
 
 # Feed de comentários (aba Feed do app): um comentário por tela, sorteado pela semente.
 router = APIRouter(prefix="/feed", tags=["feed"])
@@ -20,15 +21,18 @@ async def get_feed(
     seed: int = Query(..., ge=0, description="Número aleatório escolhido pelo app na sessão"),
     page: int = Query(0, ge=0),
     invites: bool = Query(True, description="Intercala convites para avaliar jogos"),
+    scope: FeedScope = Query("all", description="Todos, só amigos ou só especialistas"),
 ) -> FeedPage:
-    result = await service.get_page(current_user, seed=seed, page=page, invites=invites)
+    result = await service.get_page(
+        current_user, seed=seed, page=page, invites=invites, scope=scope
+    )
     items: list[FeedItem] = []
     for entry in result.entries:
         if entry.review is not None:
             items.append(
                 FeedItem(
                     kind="review",
-                    review=to_review_response(entry.review),
+                    review=to_review_response(entry.review, result.likes),
                     game_rating=_rating(entry.rating),
                 )
             )
