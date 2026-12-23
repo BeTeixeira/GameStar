@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { useIsWide } from "../../utils/useLayout";
@@ -8,10 +8,14 @@ import Avatar from "../Avatar";
 import StarRating from "../StarRating";
 import FeedGameHeader from "./FeedGameHeader";
 import FeedBackdrop from "./FeedBackdrop";
+import ReviewModal from "../ReviewModal";
 
 // Uma tela do Feed: jogo em cima, comentário em destaque embaixo.
 // Texto longo fica cortado; "ver mais" abre o comentário inteiro numa janela.
 const BODY_LINES = 7;
+// Cartão mais baixo (tela pequena, ou o primeiro, que divide a altura com os amigos): capa e texto menores
+const COMPACT_HEIGHT = 520;
+const COMPACT_BODY_LINES = 3;
 // Reserva: na versão web não há medição de linhas; texto longo assim sempre passa de 7 linhas
 const LONG_BODY_CHARS = 280;
 
@@ -25,6 +29,13 @@ type Props = {
   onOpenGame: () => void;
   onOpenProfile: () => void;
   onReport: () => void;
+  // Só no celular: etiqueta "Amigo", "Útil" e "+ Jogar depois" (o site segue como estava)
+  social?: {
+    isFriend: boolean;
+    onToggleLike: () => void;
+    listed: "later" | "other" | null; // já está na lista da pessoa? ("other" = outro status)
+    onToggleLater?: () => void; // conta especialista não tem lista
+  };
 };
 
 export default function FeedReviewCard({
@@ -37,6 +48,7 @@ export default function FeedReviewCard({
   onOpenGame,
   onOpenProfile,
   onReport,
+  social,
 }: Props) {
   const { colors } = useAppTheme();
   // Site em tela larga: capa do jogo bem maior (o cartão tem mais altura)
@@ -46,14 +58,18 @@ export default function FeedReviewCard({
   const [revealed, setRevealed] = useState(false);
   const r = mapApiReview(review);
   const hidden = r.isSpoiler && !revealed;
+  const compact = !wide && height < COMPACT_HEIGHT;
+  const bodyLines = compact ? COMPACT_BODY_LINES : BODY_LINES;
+  const coverHeight = wide ? Math.min(380, height * 0.46) : Math.min(240, height * (compact ? 0.24 : 0.32));
+  const more = !hidden && (truncated || r.body.length > (compact ? LONG_BODY_CHARS / 2 : LONG_BODY_CHARS));
 
   return (
-    <View style={[styles.page, { height }]}>
+    <View style={[styles.page, { height }, compact && styles.compactPage]}>
       <FeedBackdrop coverUrl={r.gameCover} />
       <FeedGameHeader
         title={r.gameTitle ?? "Jogo"}
         coverUrl={r.gameCover}
-        coverHeight={wide ? Math.min(380, height * 0.46) : Math.min(240, height * 0.32)}
+        coverHeight={coverHeight}
         rating={gameRating}
         onPress={onOpenGame}
       />
@@ -66,6 +82,15 @@ export default function FeedReviewCard({
               <Text style={[styles.authorName, { color: colors.textPrimary }]} numberOfLines={1}>
                 {r.author}
               </Text>
+              {social?.isFriend && (
+                <View style={[styles.tag, styles.friendTag, { borderColor: colors.accent }]}>
+                  <Ionicons name="people-outline" size={10} color={colors.accent} />
+                  {/* TEXTO EDITÁVEL */}
+                  <Text style={[styles.tagText, { color: colors.accent }]} maxFontSizeMultiplier={1.3}>
+                    Amigo
+                  </Text>
+                </View>
+              )}
               {r.isExpert && (
                 <View style={[styles.tag, { backgroundColor: colors.accent }]}>
                   <Ionicons name="ribbon-outline" size={10} color={colors.onAccent} />
@@ -97,16 +122,16 @@ export default function FeedReviewCard({
         ) : (
           <Text
             style={[styles.body, { color: colors.textPrimary }]}
-            numberOfLines={BODY_LINES}
+            numberOfLines={bodyLines}
             // Android só informa as linhas visíveis: chegar ao limite já indica texto cortado
-            onTextLayout={(e) => setTruncated(e.nativeEvent.lines.length >= BODY_LINES)}
+            onTextLayout={(e) => setTruncated(e.nativeEvent.lines.length >= bodyLines)}
           >
             {r.body}
           </Text>
         )}
 
         <View style={styles.footer}>
-          {!hidden && (truncated || r.body.length > LONG_BODY_CHARS) ? (
+          {more ? (
             <TouchableOpacity onPress={() => setExpanded(true)} hitSlop={8}>
               {/* TEXTO EDITÁVEL */}
               <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}>ver mais</Text>
@@ -115,7 +140,7 @@ export default function FeedReviewCard({
             <View />
           )}
           <View style={styles.actions}>
-            {canComment && (
+            {canComment && !social && (
               <TouchableOpacity
                 onPress={onComment}
                 style={[styles.commentButton, { borderColor: colors.accent }]}
@@ -139,40 +164,89 @@ export default function FeedReviewCard({
             )}
           </View>
         </View>
+
+        {/* AÇÕES do celular: Útil, Comentar e Jogar depois. TEXTOS EDITÁVEIS */}
+        {social && (
+          <View style={[styles.socialRow, { borderColor: colors.cardBorder }]}>
+            <SocialAction
+              icon={r.likedByMe ? "thumbs-up" : "thumbs-up-outline"}
+              label={r.likeCount > 0 ? `Útil ${r.likeCount}` : "Útil"}
+              active={r.likedByMe}
+              accessibilityLabel={r.likedByMe ? "Tirar o útil" : "Marcar como útil"}
+              onPress={social.onToggleLike}
+            />
+            {canComment && (
+              <SocialAction
+                icon="chatbubble-outline"
+                label="Comentar"
+                accessibilityLabel={`Comentar ${r.gameTitle ?? "este jogo"}`}
+                onPress={onComment}
+              />
+            )}
+            {social.onToggleLater && (
+              <SocialAction
+                icon={social.listed ? "checkmark" : "add"}
+                label={social.listed === "other" ? "Na lista" : "Jogar depois"}
+                active={social.listed !== null}
+                disabled={social.listed === "other"}
+                accessibilityLabel={social.listed ? "Está na sua lista" : "Colocar em jogar depois"}
+                onPress={social.onToggleLater}
+              />
+            )}
+          </View>
+        )}
       </View>
 
-      <Modal visible={expanded} transparent animationType="fade" onRequestClose={() => setExpanded(false)}>
-        <View style={styles.overlay}>
-          <View style={[styles.full, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <View style={styles.fullHeader}>
-              <Text style={[styles.authorName, { color: colors.textPrimary, flex: 1 }]} numberOfLines={1}>
-                {r.author} · {r.gameTitle}
-              </Text>
-              <TouchableOpacity onPress={() => setExpanded(false)} hitSlop={10} accessibilityLabel="Fechar">
-                <Ionicons name="close" size={22} color={colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView>
-              {!!r.title && <Text style={[styles.reviewTitle, { color: colors.textPrimary }]}>{r.title}</Text>}
-              <Text style={[styles.body, { color: colors.textPrimary }]}>{r.body}</Text>
-              {!!r.pros && <Text style={[styles.extra, { color: colors.textSecondary }]}>+ {r.pros}</Text>}
-              {!!r.cons && <Text style={[styles.extra, { color: colors.textSecondary }]}>− {r.cons}</Text>}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <ReviewModal
+        visible={expanded}
+        review={r}
+        heading={`${r.author} · ${r.gameTitle}`}
+        onClose={() => setExpanded(false)}
+      />
     </View>
+  );
+}
+
+type SocialActionProps = {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  accessibilityLabel: string;
+  active?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
+function SocialAction({ icon, label, accessibilityLabel, active = false, disabled = false, onPress }: SocialActionProps) {
+  const { colors } = useAppTheme();
+  const color = active ? colors.accent : colors.textSecondary;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={8}
+      style={styles.socialAction}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: active, disabled }}
+    >
+      <Ionicons name={icon} size={16} color={color} />
+      <Text style={[styles.socialText, { color }]} maxFontSizeMultiplier={1.2} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   // jogo e comentário juntos no meio da tela, com o comentário em destaque
   page: { paddingHorizontal: 16, paddingVertical: 14, justifyContent: "center", gap: 20 },
+  compactPage: { paddingVertical: 8, gap: 10 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
   authorRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   author: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   authorName: { fontSize: 14, fontWeight: "700" },
   tag: { flexDirection: "row", alignItems: "center", gap: 3, alignSelf: "flex-start", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginTop: 2 },
+  friendTag: { borderWidth: 1 },
   tagText: { color: "#FFFFFF", fontSize: 9, fontWeight: "700", paddingVertical: 1 },
   reviewTitle: { fontSize: 14, fontWeight: "700" },
   body: { fontSize: 15, lineHeight: 22 },
@@ -187,10 +261,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 16 },
-  full: { borderWidth: 1, borderRadius: 14, padding: 16, maxHeight: "80%", gap: 10 },
-  fullHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  extra: { fontSize: 13, marginTop: 8 },
+  socialRow: { flexDirection: "row", justifyContent: "space-between", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  socialAction: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28 },
+  socialText: { fontSize: 12, fontWeight: "700", paddingVertical: 1 },
   spoiler: {
     flexDirection: "row",
     alignItems: "center",

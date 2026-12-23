@@ -1,11 +1,26 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, StyleSheet } from "react-native";
 import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import Screen from "./Screen";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useGames } from "../context/GamesContext";
-import { Game } from "../types";
+import {
+  ApiFriend,
+  ApiFriendPlaying,
+  ApiTrendingGame,
+  FriendPlaying,
+  Game,
+  mapApiFriendPlaying,
+  mapApiTrendingGame,
+  TrendingGame,
+} from "../types";
+import { useSocialList } from "../services/social";
+import { searchPeople } from "../utils/social";
+import { formatDate } from "../utils/confirm";
+import FriendCard from "./FriendCard";
+import FriendsPlayingRow from "./FriendsPlayingRow";
+import TrendingList from "./TrendingList";
 import TopBar from "./TopBar";
 import GameCard from "./GameCard";
 import GameGridCard from "./GameGridCard";
@@ -28,6 +43,10 @@ const EXPERT_FILTERS: { value: ExpertFilter; label: string }[] = [
   { value: "todos", label: "TODOS" },
   { value: "nao_analisados", label: "NÃO ANALISADOS" },
 ];
+
+const sameFriend = (f: ApiFriend) => f;
+// Quantos amigos aparecem no resultado da busca, acima dos jogos
+const MAX_FRIENDS_FOUND = 3;
 
 // Filtro escolhido na tela Categorias (src/app/categorias.tsx), que volta para cá com
 // ?categoria=Tiro&estilos=FPS...,TPS... (estilos vazio = todos os jogos da categoria)
@@ -72,10 +91,38 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
     loadCatalogLayout().then(setLayout);
   }, []);
 
+  // SEÇÕES SOCIAIS — só no celular e na conta normal; aparecem sem busca e sem filtro
+  const social = !wide && !expert;
+  const { items: playing, reload: reloadPlaying } = useSocialList<ApiFriendPlaying, FriendPlaying>(
+    social ? "/api/v1/friends/playing" : null,
+    mapApiFriendPlaying
+  );
+  const { items: trending, reload: reloadTrending } = useSocialList<ApiTrendingGame, TrendingGame>(
+    social ? "/api/v1/games/trending" : null,
+    mapApiTrendingGame
+  );
+  const { items: friends } = useSocialList<ApiFriend, ApiFriend>(social ? "/api/v1/friends" : null, sameFriend);
+  const showSections = social && !query.trim() && !category && !platformGroup;
+  const friendsFound =
+    social && query.trim() ? searchPeople(friends ?? [], query, (f) => f.user.username).slice(0, MAX_FRIENDS_FOUND) : [];
+  const openGame = (id: string) => router.push(`/jogo/${id}`);
+  const refreshAll = () => {
+    refresh();
+    if (social) {
+      reloadPlaying();
+      reloadTrending();
+    }
+  };
+
+  // Trocar entre lista e grade remonta a lista: volta para o título dela, não para o topo das seções
+  const listRef = useRef<FlatList<Game | null>>(null);
+  const titleY = useRef(0);
+
   const toggleLayout = () => {
     const next: CatalogLayout = isGrid ? "list" : "grid";
     setLayout(next);
     saveCatalogLayout(next);
+    if (showSections) setTimeout(() => listRef.current?.scrollToOffset({ offset: titleY.current, animated: false }), 60);
   };
 
   const filteredGames = useMemo(() => {
@@ -135,6 +182,28 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
     );
   };
 
+  // Título da lista e o botão Grade: no celular rolam junto com as seções; no site ficam fixos
+  const titleRow = (
+    <View style={styles.titleRow}>
+      {/* TEXTO EDITÁVEL — título da lista */}
+      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+        {query ? "Resultados da busca" : category || platformGroup ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : wide ? "Jogos recomendados" : `Todos os jogos · ${filteredGames.length}`}
+      </Text>
+      {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
+      {!wide && (
+      <TouchableOpacity
+        onPress={toggleLayout}
+        hitSlop={10}
+        style={[styles.layoutToggle, { borderColor: isGrid ? colors.accent : colors.cardBorder }]}
+        accessibilityLabel={isGrid ? "Mostrar em lista" : "Mostrar em grade"}
+      >
+        <Ionicons name={isGrid ? "grid" : "grid-outline"} size={14} color={isGrid ? colors.accent : colors.textSecondary} />
+        <Text style={{ fontSize: 11, color: isGrid ? colors.accent : colors.textSecondary }}>Grade</Text>
+      </TouchableOpacity>
+      )}
+    </View>
+  );
+
   // SITE EM TELA LARGA, sem busca nem filtro: a vitrine (destaque + prateleiras)
   if (wide && !expert && !query && !category && !platformGroup) {
     return (
@@ -157,7 +226,7 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
       <View style={styles.content}>
         <View style={styles.searchRow}>
           {/* TEXTO EDITÁVEL — placeholder do campo de busca (no site largo, a busca fica no cabeçalho) */}
-          {!wide && <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar jogos..." style={styles.search} />}
+          {!wide && <SearchBar value={query} onChangeText={setQuery} placeholder={expert ? "Buscar jogos..." : "Buscar jogos ou amigos..."} style={styles.search} />}
           {/* CATEGORIAS — abre src/app/categorias.tsx, que volta com o filtro escolhido */}
           <TouchableOpacity
             onPress={openCategories}
@@ -207,26 +276,35 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
           </View>
         )}
 
-        <View style={styles.titleRow}>
-          {/* TEXTO EDITÁVEL — título da lista */}
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            {query ? "Resultados da busca" : category || platformGroup ? `${filteredGames.length} ${filteredGames.length === 1 ? "jogo" : "jogos"}` : expert ? "Catálogo" : "Jogos recomendados"}
-          </Text>
-          {/* MODO DE EXIBIÇÃO — alterna entre lista e grade (a escolha fica salva no aparelho) */}
-          {!wide && (
-          <TouchableOpacity
-            onPress={toggleLayout}
-            hitSlop={10}
-            style={[styles.layoutToggle, { borderColor: isGrid ? colors.accent : colors.cardBorder }]}
-            accessibilityLabel={isGrid ? "Mostrar em lista" : "Mostrar em grade"}
-          >
-            <Ionicons name={isGrid ? "grid" : "grid-outline"} size={14} color={isGrid ? colors.accent : colors.textSecondary} />
-            <Text style={{ fontSize: 11, color: isGrid ? colors.accent : colors.textSecondary }}>Grade</Text>
-          </TouchableOpacity>
-          )}
-        </View>
+        {wide && titleRow}
 
         <FlatList
+          ref={listRef}
+          ListHeaderComponent={
+            wide ? null : (
+              <View>
+                {showSections && !!playing?.length && (
+                  <FriendsPlayingRow items={playing} onOpenGame={openGame} onSeeAll={() => router.replace("/amigos")} />
+                )}
+                {showSections && !!trending?.length && (
+                  // TEXTO EDITÁVEL
+                  <TrendingList title="Mais comentados da semana" items={trending} onOpenGame={openGame} />
+                )}
+                {friendsFound.map((f) => (
+                  <FriendCard
+                    key={f.friendship_id}
+                    username={f.user.username}
+                    avatarUrl={f.user.avatar_url}
+                    avatarCrop={f.user.avatar_crop}
+                    // TEXTO EDITÁVEL
+                    info={`Amigos desde ${formatDate(f.since)}`}
+                    onPressName={() => router.push(`/perfil-publico/${f.user.id}`)}
+                  />
+                ))}
+                <View onLayout={(e) => (titleY.current = e.nativeEvent.layout.y)}>{titleRow}</View>
+              </View>
+            )
+          }
           // numColumns não muda em uma FlatList já montada: a key força remontar
           key={`${layout}-${columns}`}
           numColumns={isGrid ? columns : 1}
@@ -236,7 +314,7 @@ export default function CatalogScreen({ expert = false }: { expert?: boolean }) 
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={
-            <RefreshControl refreshing={isLoading && games.length > 0} onRefresh={refresh} tintColor={colors.accent} />
+            <RefreshControl refreshing={isLoading && games.length > 0} onRefresh={refreshAll} tintColor={colors.accent} />
           }
           ListEmptyComponent={renderEmpty}
           renderItem={({ item }) => {

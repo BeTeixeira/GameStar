@@ -290,7 +290,11 @@ export type ApiGameFriendsSummary = {
     display_name: string | null;
     avatar_url: string | null;
     avatar_crop?: ImageCrop | null;
+    status?: LibraryStatus | null; // APIs antigas não mandam
+    rating?: number | null; // escala 1–10
   }[];
+  completed_count?: number; // quantos zeraram (APIs antigas não mandam)
+  completed_by?: { id: string; username: string; display_name: string | null; avatar_url: string | null }[]; // até 2
 };
 
 // Resposta de GET /api/v1/feed: comentários sorteados e, se pedidos, convites para avaliar
@@ -432,12 +436,48 @@ export type ApiFriendRequest = {
   direction: "incoming" | "outgoing"; // incoming = recebido (pode aceitar)
   user: ApiFriendUser;
   created_at: string;
+  mutual_count?: number | null; // amigos em comum; só no pedido recebido (APIs antigas não mandam)
 };
 
 export type ApiFriendRequestResult = {
   id: string;
   status: "pending" | "accepted"; // accepted: o outro já tinha pedido, virou amizade na hora
   user: ApiFriendUser;
+};
+
+// ── Seções sociais (Feed, Catálogo e Amigos) ───────────
+
+export type ApiSocialGame = { id: string; title: string; cover_image_url: string | null };
+
+// GET /api/v1/friends/playing
+export type ApiFriendPlaying = {
+  friend: ApiFriendUser;
+  game: ApiSocialGame;
+  game_rating: ApiFeedGameRating;
+  since: string;
+};
+
+// GET /api/v1/games/trending
+export type ApiTrendingGame = { game: ApiSocialGame; comment_count: number; game_rating: ApiFeedGameRating };
+
+// GET /api/v1/friends/suggestions
+export type ApiFriendSuggestion = {
+  kind: "friend" | "expert"; // friend = amigo de amigo (Adicionar); expert = especialista (Seguir)
+  user: ApiFriendUser;
+  display_name: string | null;
+  mutual_count: number;
+  shared_games: number;
+};
+
+export type SocialPerson = { id: string; name: string; avatarUrl: string | null; avatarCrop: ImageCrop | null };
+export type SocialGame = { id: string; title: string; cover: string | null };
+export type FriendPlaying = { friend: SocialPerson; game: SocialGame; stars: number | null; since: string };
+export type TrendingGame = { game: SocialGame; commentCount: number; stars: number | null };
+export type FriendSuggestion = SocialPerson & {
+  kind: "friend" | "expert";
+  username: string;
+  mutualCount: number;
+  sharedGames: number;
 };
 
 // ── Conversões ─────────────────────────────────────────
@@ -483,6 +523,38 @@ export function mapApiReview(r: ApiReview): Review {
     isSpoiler: r.is_spoiler ?? false,
     likeCount: r.like_count ?? 0,
     likedByMe: r.liked_by_me ?? false,
+  };
+}
+
+const mapSocialGame = (g: ApiSocialGame): SocialGame => ({ id: g.id, title: g.title, cover: g.cover_image_url });
+const mapSocialPerson = (u: ApiFriendUser): SocialPerson => ({
+  id: u.id,
+  name: u.username,
+  avatarUrl: u.avatar_url ?? null,
+  avatarCrop: u.avatar_crop ?? null,
+});
+// Nota em estrelas: a dos usuários; sem ela, a dos especialistas (como na página do jogo)
+const socialStars = (r: ApiFeedGameRating): number | null => {
+  const average = r.user_average ?? r.expert_average;
+  return average === null ? null : average / 2;
+};
+
+export function mapApiFriendPlaying(p: ApiFriendPlaying): FriendPlaying {
+  return { friend: mapSocialPerson(p.friend), game: mapSocialGame(p.game), stars: socialStars(p.game_rating), since: p.since };
+}
+
+export function mapApiTrendingGame(t: ApiTrendingGame): TrendingGame {
+  return { game: mapSocialGame(t.game), commentCount: t.comment_count, stars: socialStars(t.game_rating) };
+}
+
+export function mapApiFriendSuggestion(s: ApiFriendSuggestion): FriendSuggestion {
+  return {
+    ...mapSocialPerson(s.user),
+    name: s.display_name || s.user.username,
+    username: s.user.username,
+    kind: s.kind,
+    mutualCount: s.mutual_count,
+    sharedGames: s.shared_games,
   };
 }
 

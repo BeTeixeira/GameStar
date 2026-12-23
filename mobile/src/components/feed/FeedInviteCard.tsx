@@ -16,10 +16,11 @@ type Props = {
   game: ApiFeedInviteGame;
   gameRating?: ApiFeedGameRating | null;
   height: number;
+  playing?: boolean; // o jogo está em "Jogando" na lista da pessoa
   onOpenGame: () => void;
 };
 
-export default function FeedInviteCard({ game, gameRating, height, onOpenGame }: Props) {
+export default function FeedInviteCard({ game, gameRating, height, playing = false, onOpenGame }: Props) {
   const { colors } = useAppTheme();
   // Site em tela larga: capa do jogo bem maior (o cartão tem mais altura)
   const wide = useIsWide();
@@ -63,10 +64,10 @@ export default function FeedInviteCard({ game, gameRating, height, onOpenGame }:
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.accent }]}>
         {/* TEXTOS EDITÁVEIS */}
         <Text style={[styles.lead, { color: colors.textPrimary }]}>
-          {game.review_count === 0 ? "Ninguém comentou este jogo ainda." : "Você ainda não avaliou este jogo."}
+          {playing ? `Você está jogando ${game.title}.` : game.review_count === 0 ? "Ninguém comentou este jogo ainda." : "Você ainda não avaliou este jogo."}
         </Text>
         <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "center" }}>
-          {saved ? "Nota salva! Que tal contar o que achou?" : "Qual sua nota?"}
+          {saved ? "Nota salva! Que tal contar o que achou?" : playing ? "Quanto daria até agora?" : "Qual sua nota?"}
         </Text>
 
         <View style={styles.stars}>

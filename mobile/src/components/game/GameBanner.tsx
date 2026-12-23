@@ -6,11 +6,11 @@ import { useAppTheme } from "../../theme/ThemeContext";
 
 // Topo da página do jogo: a capa desfocada de fundo e, no centro, a capa pequena
 // e o nome do jogo. Botão voltar em círculo no canto.
-type Props = { title: string; coverUrl: string | null; onBack: () => void };
+type Props = { title: string; meta?: string; coverUrl: string | null; onBack: () => void };
 
 const COVER_HEIGHT = 96;
 
-export default function GameBanner({ title, coverUrl, onBack }: Props) {
+export default function GameBanner({ title, meta, coverUrl, onBack }: Props) {
   const { colors } = useAppTheme();
   return (
     <View style={[styles.banner, { backgroundColor: colors.card }]}>
@@ -39,6 +39,12 @@ export default function GameBanner({ title, coverUrl, onBack }: Props) {
       <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
         {title}
       </Text>
+      {/* gênero · desenvolvedora · ano */}
+      {!!meta && (
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
+        </Text>
+      )}
     </View>
   );
 }
@@ -66,6 +72,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  meta: { color: "#FFFFFF", opacity: 0.85, fontSize: 12, paddingHorizontal: 24, marginTop: -4 },
   title: {
     color: "#FFFFFF",
     fontSize: 19,

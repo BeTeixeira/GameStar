@@ -38,6 +38,8 @@ import CommentMenu, { CommentMenuOption } from "../../components/game/CommentMen
 import CommentSkeleton from "../../components/game/CommentSkeleton";
 import CommentComposerBar from "../../components/game/CommentComposerBar";
 import FriendsSummaryCard from "../../components/game/FriendsSummaryCard";
+import GameFriendsSheet from "../../components/game/GameFriendsSheet";
+import ExpertReviewCard from "../../components/game/ExpertReviewCard";
 import GameDetailsSheet, { RatingStats } from "../../components/game/GameDetailsSheet";
 import { confirmAction } from "../../utils/confirm";
 import { actionErrorMessage } from "../../utils/errors";
@@ -45,7 +47,7 @@ import { actionErrorMessage } from "../../utils/errors";
 // ============================================================
 // PÁGINA DO JOGO — rota "/jogo/<id>". Os comentários vêm primeiro:
 //   faixa com capa e voltar → resumo (nota, nº de comentários, "Detalhes ›") →
-//   status na lista → abas Comentários | Amigos (fixas ao rolar) → lista.
+//   status na lista → amigos que jogaram → análise de especialista → abas Comentários | Amigos (fixas ao rolar) → lista.
 // Capa grande, sinopse, fotos e notas detalhadas ficam em "Detalhes ›".
 // NO SITE EM TELA LARGA: arte larga com capa, botões e "Amigos que jogaram" (GameHeroHeader),
 //   abas Comentários | Amigos | Notas | Sinopse e comentários em duas colunas.
@@ -64,7 +66,6 @@ type ListState = { items: Review[]; loading: boolean; loaded: boolean; hasMore: 
 type Row =
   | { kind: "tabs" }
   | { kind: "sorts" }
-  | { kind: "friends-summary"; summary: ApiGameFriendsSummary }
   | { kind: "review"; review: Review }
   | { kind: "pair"; reviews: Review[] } // site em tela larga: dois comentários lado a lado
   | { kind: "info"; show: "notes" | "synopsis" } // site em tela larga: abas Notas e Sinopse
@@ -117,6 +118,7 @@ export default function DetalheJogo() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuTarget, setMenuTarget] = useState<Review | null>(null);
   const [reportedIds, setReportedIds] = useState<string[]>([]);
@@ -225,6 +227,14 @@ export default function DetalheJogo() {
       total: all.length,
     };
   }, [ratings, statsReviews]);
+  // Análise em destaque no celular: a de especialista (com texto) mais curtida
+  const expertReview = useMemo(
+    () =>
+      statsReviews
+        .filter((r) => r.isExpert && !!r.body && r.userId !== user?.id)
+        .sort((a, b) => b.likeCount - a.likeCount)[0] ?? null,
+    [statsReviews, user?.id]
+  );
   const headline = stats.userAverage ?? stats.expertAverage;
   const friendIds = useMemo(() => new Set(lists.friends.items.map((r) => r.userId)), [lists.friends.items]);
 
@@ -362,8 +372,6 @@ export default function DetalheJogo() {
     const out: Row[] = [{ kind: "tabs" }];
     if (wide && infoTab) return [...out, { kind: "info", show: infoTab }];
     if (tab === "all" || wide) out.push({ kind: "sorts" });
-    if (tab === "friends" && friendsSummary && friendsSummary.friend_count > 0 && !wide)
-      out.push({ kind: "friends-summary", summary: friendsSummary });
     if (wide) {
       for (let i = 0; i < current.items.length; i += 2) out.push({ kind: "pair", reviews: current.items.slice(i, i + 2) });
     } else current.items.forEach((review) => out.push({ kind: "review", review }));
@@ -372,7 +380,7 @@ export default function DetalheJogo() {
     else if (current.loaded && current.items.length === 0) out.push({ kind: "empty" });
     if (current.items.length > 0 && (current.loading || (tab === "friends" && !current.hasMore))) out.push({ kind: "more" });
     return out;
-  }, [tab, current, friendsSummary, wide, infoTab]);
+  }, [tab, current, wide, infoTab]);
 
   // Restaura a rolagem da aba depois que a lista dela foi desenhada
   useEffect(() => {
@@ -418,6 +426,7 @@ export default function DetalheJogo() {
     <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
       <GameBanner
         title={game.title}
+        meta={[game.category || game.genre.split(",")[0]?.trim(), game.developer, game.year].filter(Boolean).join(" · ")}
         coverUrl={game.image?.uri ?? null}
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       />
@@ -463,6 +472,14 @@ export default function DetalheJogo() {
           />
           {statusError && <Text style={[styles.inlineError, { color: colors.danger }]}>{statusError}</Text>}
         </View>
+      )}
+
+      {/* AMIGOS QUE JOGARAM e ANÁLISE DE ESPECIALISTA — somem quando não há */}
+      {friendsSummary && friendsSummary.friend_count > 0 && (
+        <FriendsSummaryCard summary={friendsSummary} onPress={() => setFriendsOpen(true)} />
+      )}
+      {expertReview && (
+        <ExpertReviewCard review={expertReview} onOpenProfile={() => router.push(`/perfil-publico/${expertReview.userId}`)} />
       )}
     </View>
   );
@@ -530,8 +547,6 @@ export default function DetalheJogo() {
             {notice && <Text style={[styles.notice, { color: colors.success }]}>{notice}</Text>}
           </View>
         );
-      case "friends-summary":
-        return <FriendsSummaryCard summary={item.summary} />;
       case "skeleton":
         return <CommentSkeleton />;
       case "error":
@@ -640,6 +655,15 @@ export default function DetalheJogo() {
         gameTitle={game.title}
         onClose={() => setSheetOpen(false)}
         onSaved={onSaved}
+      />
+      <GameFriendsSheet
+        visible={friendsOpen}
+        gameId={game.id}
+        onClose={() => setFriendsOpen(false)}
+        onOpenProfile={(userId) => {
+          setFriendsOpen(false);
+          router.push(`/perfil-publico/${userId}`);
+        }}
       />
       <GameDetailsSheet visible={detailsOpen} game={game} stats={stats} onClose={() => setDetailsOpen(false)} />
       <CommentMenu visible={menuTarget !== null} options={menuTarget ? menuOptions(menuTarget) : []} onClose={() => setMenuTarget(null)} />
