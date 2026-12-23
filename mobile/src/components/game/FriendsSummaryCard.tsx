@@ -1,57 +1,34 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Text, TouchableOpacity, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { ApiGameFriendsSummary } from "../../types";
-import Avatar from "../Avatar";
-import StarRating from "../StarRating";
+import { friendsLine } from "../../utils/social";
+import AvatarStack from "../AvatarStack";
 
-// Topo da aba "Amigos": avatares (até 3), quantos amigos jogaram, a média deles
-// e quantos estão jogando agora.
-type Props = { summary: ApiGameFriendsSummary };
+// Página do jogo no celular: "4 amigos jogaram · média 4,6 · Rafa e Cauê zeraram".
+// Tocar abre a lista completa (GameFriendsSheet).
+type Props = { summary: ApiGameFriendsSummary; onPress: () => void };
 
-export default function FriendsSummaryCard({ summary }: Props) {
+export default function FriendsSummaryCard({ summary, onPress }: Props) {
   const { colors } = useAppTheme();
-  const stars = summary.friend_average === null ? null : summary.friend_average / 2;
+  const line = friendsLine(summary);
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-      <View style={styles.avatars}>
-        {summary.friends.map((f, i) => (
-          <Avatar
-            key={f.id}
-            avatarUrl={f.avatar_url}
-            crop={f.avatar_crop}
-            name={f.display_name || f.username}
-            size={34}
-            borderColor={colors.card}
-            style={{ marginLeft: i === 0 ? 0 : -10 }}
-          />
-        ))}
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        {/* TEXTOS EDITÁVEIS */}
-        <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "700" }}>
-          {summary.friend_count} {summary.friend_count === 1 ? "amigo jogou" : "amigos jogaram"}
-        </Text>
-        {stars !== null && (
-          <View style={styles.row}>
-            <StarRating rating={stars} size={12} />
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              {stars.toFixed(1).replace(".", ",")} média dos amigos
-            </Text>
-          </View>
-        )}
-        {summary.playing_now > 0 && (
-          <Text style={{ color: colors.success, fontSize: 12, fontWeight: "600" }}>
-            {summary.playing_now} jogando agora
-          </Text>
-        )}
-      </View>
-    </View>
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`${line}. Ver a lista`}
+      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+    >
+      <AvatarStack friends={summary.friends} size={32} max={3} />
+      <Text style={[styles.text, { color: colors.textPrimary }]}>{line}</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 12, padding: 12, marginHorizontal: 16, marginVertical: 10 },
-  avatars: { flexDirection: "row" },
-  row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  card: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginHorizontal: 16, marginBottom: 10 },
+  text: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 18 },
 });

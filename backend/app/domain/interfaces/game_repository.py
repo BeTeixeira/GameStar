@@ -20,6 +20,10 @@ class AbstractGameRepository(ABC):
         """Jogo com esse título, sem diferenciar maiúsculas."""
 
     @abstractmethod
+    async def get_many(self, game_ids: list[uuid.UUID]) -> list[Game]:
+        """Vários jogos numa consulta só (a ordem não é garantida)."""
+
+    @abstractmethod
     async def list_unreviewed(self, user_id: uuid.UUID) -> list[tuple[Game, int]]:
         """Jogos que o usuário ainda não avaliou, com o número de comentários de cada um."""
 

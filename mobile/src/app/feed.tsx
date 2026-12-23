@@ -13,31 +13,66 @@ import FeedEndCard from "../components/feed/FeedEndCard";
 import CommentSheet from "../components/CommentSheet";
 import { useAppTheme } from "../theme/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { useGames } from "../context/GamesContext";
+import { useLibrary } from "../context/LibraryContext";
+import FilterPills from "../components/FilterPills";
+import FriendsPlayingStrip, { FRIENDS_STRIP_HEIGHT } from "../components/feed/FriendsPlayingStrip";
+import { useSocialList } from "../services/social";
+import { PLAYING_INVITE_AFTER, withPlayingInvite } from "../utils/social";
 import { api } from "../services/api";
 import { loadFeedInvites, saveFeedInvites } from "../services/preferences";
-import { ApiFeedGameRating, ApiFeedInviteGame, ApiFeedPage, ApiReview, ReportReason } from "../types";
+import {
+  ApiFeedGameRating,
+  ApiFeedInviteGame,
+  ApiFeedPage,
+  ApiFriend,
+  ApiFriendPlaying,
+  ApiReview,
+  FriendPlaying,
+  mapApiFriendPlaying,
+  ReportReason,
+} from "../types";
 import { useIsWide, WebPressState } from "../utils/useLayout";
 import { actionErrorMessage } from "../utils/errors";
 
 // ============================================================
 // FEED — rota "/feed" (aba Feed). Um comentário por tela, deslizando na vertical (estilo Reels).
-// API: GET /api/v1/feed?seed=&page=&invites= — a "semente" sorteia a ordem da rodada;
+// API: GET /api/v1/feed?seed=&page=&invites=&scope= — a "semente" sorteia a ordem da rodada;
 // mesma semente = mesma ordem, então as páginas nunca repetem comentário.
 // Quando a rodada acaba: cartão "Você viu tudo" e o feed recomeça com outra semente.
 // Convites para avaliar (opcionais): interruptor "Convites" no topo, salvo no aparelho.
+// NO CELULAR: filtros Tudo | Amigos | Especialistas, a faixa "Amigos jogando agora" junto do
+// primeiro cartão e o convite "Você está jogando X" (jogo em "Jogando" ainda sem nota).
 // ============================================================
 
 type Entry =
   | { key: string; kind: "review"; review: ApiReview; rating: ApiFeedGameRating | null }
-  | { key: string; kind: "invite"; game: ApiFeedInviteGame; rating: ApiFeedGameRating | null }
+  | { key: string; kind: "invite"; game: ApiFeedInviteGame; rating: ApiFeedGameRating | null; playing?: boolean }
   | { key: string; kind: "end" };
 
+type Scope = "all" | "friends" | "experts";
+
+// TEXTOS EDITÁVEIS — filtros do Feed e o aviso quando não há nada no filtro
+const SCOPES: { value: Scope; label: string }[] = [
+  { value: "all", label: "Tudo" },
+  { value: "friends", label: "Amigos" },
+  { value: "experts", label: "Especialistas" },
+];
+const EMPTY_TEXT: Record<Scope, string> = {
+  all: "Ainda não há comentários de outras pessoas. Avalie um jogo e volte mais tarde!",
+  friends: "Seus amigos ainda não comentaram nenhum jogo.",
+  experts: "Ainda não há análises de especialistas.",
+};
+// Em telas muito baixas a faixa dos amigos não cabe junto do cartão
+const MIN_HEIGHT_FOR_STRIP = 440;
+
+const friendId = (f: ApiFriend) => f.user.id;
 const newSeed = () => Math.floor(Math.random() * 1_000_000_000);
 
 export default function Feed() {
   const { colors } = useAppTheme();
   const router = useRouter();
-  const { user, refreshMe } = useAuth();
+  const { user, isExpert, refreshMe } = useAuth();
   const canComment = user?.isMuted !== true;
 
   const [height, setHeight] = useState(0);
@@ -50,6 +85,19 @@ export default function Feed() {
   const currentRef = useRef(0);
   const wheelLock = useRef(0);
   const wideCell = useMemo(() => makeWideCell(height), [height]);
+  const [scope, setScope] = useState<Scope>("all");
+  const { getGame } = useGames();
+  const { statuses, setStatus, myReviewFor } = useLibrary();
+  // Especialista não tem amigos nem lista
+  const withFriends = !wide && !isExpert;
+  const { items: playing } = useSocialList<ApiFriendPlaying, FriendPlaying>(
+    withFriends ? "/api/v1/friends/playing" : null,
+    mapApiFriendPlaying
+  );
+  const { items: friendList } = useSocialList<ApiFriend, string>(withFriends ? "/api/v1/friends" : null, friendId);
+  const friendIds = useMemo(() => new Set(friendList ?? []), [friendList]);
+  const strip = playing !== null && playing.length > 0 && height >= MIN_HEIGHT_FOR_STRIP ? playing : null;
+
   const [entries, setEntries] = useState<Entry[]>([]);
   const [invites, setInvites] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,7 +184,7 @@ export default function Feed() {
     setLoading(true);
     try {
       const data = await api.get<ApiFeedPage>(
-        `/api/v1/feed?seed=${c.seed}&page=${c.page}&invites=${invites ? "true" : "false"}`
+        `/api/v1/feed?seed=${c.seed}&page=${c.page}&invites=${invites ? "true" : "false"}${scope === "all" ? "" : `&scope=${scope}`}`
       );
       if (generation !== cursor.current.generation) return; // o feed foi reiniciado enquanto carregava
       const round = c.round;
@@ -177,7 +225,31 @@ export default function Feed() {
         setLoading(false);
       }
     }
-  }, [invites, empty]);
+  }, [invites, empty, scope]);
+
+  // Convite "Você está jogando X": jogo em "Jogando" que a pessoa ainda não avaliou. A lista e as
+  // notas dela podem chegar depois do Feed, então espera um instante sem mudança; se a pessoa
+  // já passou da posição do convite, ele não entra (não empurra o cartão que está na tela).
+  const playingGame = useMemo(() => {
+    if (!withFriends) return null;
+    const id = Object.keys(statuses).find((g) => statuses[g] === "playing" && !myReviewFor(g) && !!getGame(g));
+    return id ? (getGame(id) ?? null) : null;
+  }, [withFriends, statuses, myReviewFor, getGame]);
+  const hasEntries = entries.length > 0;
+  useEffect(() => {
+    if (!playingGame || !invites || scope !== "all" || !hasEntries) return;
+    const timer = setTimeout(() => {
+      if (currentRef.current >= PLAYING_INVITE_AFTER) return;
+      setEntries((list) => {
+        if (list.some((e) => e.kind === "invite" && e.playing)) return list;
+        const game = { id: playingGame.id, title: playingGame.title, cover_image_url: playingGame.image?.uri ?? null, review_count: 0 };
+        // sem repetir o jogo se a API também sorteou o convite dele
+        const others = list.filter((e) => e.kind !== "invite" || e.game.id !== game.id);
+        return withPlayingInvite<Entry>(others, { key: `playing-${game.id}`, kind: "invite", game, rating: null, playing: true });
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [playingGame, invites, scope, hasEntries]);
 
   // Primeira página (e de novo sempre que o feed é reiniciado)
   useEffect(() => {
@@ -193,6 +265,26 @@ export default function Feed() {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
     currentRef.current = 0;
     setCurrent(0);
+  };
+
+  const changeScope = (next: Scope) => {
+    if (next === scope || invites === null) return;
+    setScope(next);
+    restart(invites);
+  };
+
+  // "Útil" com resposta imediata; se a API recusar, volta como estava
+  const patchReview = (id: string, change: (r: ApiReview) => ApiReview) =>
+    setEntries((list) => list.map((e) => (e.kind === "review" && e.review.id === id ? { ...e, review: change(e.review) } : e)));
+  const toggleLike = async (review: ApiReview) => {
+    const liked = !review.liked_by_me;
+    patchReview(review.id, (r) => ({ ...r, liked_by_me: liked, like_count: Math.max(0, (r.like_count ?? 0) + (liked ? 1 : -1)) }));
+    try {
+      if (liked) await api.post(`/api/v1/reviews/${review.id}/like`, {});
+      else await api.delete(`/api/v1/reviews/${review.id}/like`);
+    } catch {
+      patchReview(review.id, (r) => ({ ...r, liked_by_me: review.liked_by_me, like_count: review.like_count }));
+    }
   };
 
   const toggleInvites = (value: boolean) => {
@@ -215,23 +307,53 @@ export default function Feed() {
     }
   };
 
-  const renderItem = ({ item }: { item: Entry }) => {
-    if (item.kind === "end") return <FeedEndCard height={cardHeight} />;
+  const openGame = (id: string) => router.push(`/jogo/${id}`);
+  const stripView = strip && (
+    <FriendsPlayingStrip items={strip} onOpenGame={openGame} onSeeAll={() => router.replace("/amigos")} />
+  );
+
+  // A faixa dos amigos divide a altura com o primeiro cartão: rolou, ela sai da tela
+  const renderItem = ({ item, index }: { item: Entry; index: number }) =>
+    index === 0 && stripView ? (
+      <View style={{ height }}>
+        {stripView}
+        {renderCard(item, height - FRIENDS_STRIP_HEIGHT)}
+      </View>
+    ) : (
+      renderCard(item, cardHeight)
+    );
+
+  const renderCard = (item: Entry, itemHeight: number) => {
+    if (item.kind === "end") return <FeedEndCard height={itemHeight} />;
     if (item.kind === "invite")
       return (
         <FeedInviteCard
           game={item.game}
           gameRating={item.rating}
-          height={cardHeight}
+          height={itemHeight}
+          playing={item.playing}
           onOpenGame={() => router.push(`/jogo/${item.game.id}`)}
         />
       );
     const review = item.review;
+    const status = statuses[review.game_id];
     return (
       <FeedReviewCard
         review={review}
         gameRating={item.rating}
-        height={cardHeight}
+        height={itemHeight}
+        social={
+          wide
+            ? undefined
+            : {
+                isFriend: friendIds.has(review.user_id),
+                onToggleLike: () => toggleLike(review),
+                listed: !status ? null : status === "plan_to_play" ? "later" : "other",
+                onToggleLater: isExpert
+                  ? undefined
+                  : () => setStatus(review.game_id, status ? null : "plan_to_play").catch(() => {}),
+              }
+        }
         reported={reportedIds.includes(review.id)}
         canComment={canComment}
         onComment={() => setCommentTarget({ gameId: review.game_id, gameTitle: review.game_title ?? "Jogo" })}
@@ -266,6 +388,17 @@ export default function Feed() {
           />
         </View>
       </View>
+      {/* FILTROS — só no celular; especialista não tem amigos */}
+      {!wide && (
+        <View style={[styles.filters, { borderColor: colors.cardBorder }]}>
+          <FilterPills<Scope>
+            options={isExpert ? SCOPES.filter((s) => s.value !== "friends") : SCOPES}
+            selected={scope}
+            onSelect={changeScope}
+            sidePadding={16}
+          />
+        </View>
+      )}
 
       <View style={{ flex: 1 }} onLayout={(e) => setHeight(Math.round(e.nativeEvent.layout.height))}>
         {height > 0 && (
@@ -291,7 +424,9 @@ export default function Feed() {
             onEndReachedThreshold={2}
             windowSize={5}
             ListEmptyComponent={
-              <View style={[styles.center, { height }]}>
+              <View style={{ height }}>
+              {stripView}
+              <View style={[styles.center, { flex: 1 }]}>
                 {loading ? (
                   <ActivityIndicator color={colors.accent} />
                 ) : error ? (
@@ -304,9 +439,10 @@ export default function Feed() {
                 ) : (
                   // TEXTO EDITÁVEL
                   <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "center" }}>
-                    Ainda não há comentários de outras pessoas. Avalie um jogo e volte mais tarde!
+                    {EMPTY_TEXT[scope]}
                   </Text>
                 )}
+              </View>
               </View>
             }
             ListFooterComponent={
@@ -398,6 +534,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  filters: { paddingTop: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 17, fontWeight: "700" },
   toggle: { flexDirection: "row", alignItems: "center", gap: 6 },
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: 32, gap: 12 },

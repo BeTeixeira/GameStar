@@ -17,6 +17,10 @@ class AbstractFriendshipRepository(ABC):
         """Linhas em que o usuário é requester ou addressee, com os dois usuários carregados."""
 
     @abstractmethod
+    async def accepted_pairs(self, user_ids: set[uuid.UUID]) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Amizades aceitas em que pelo menos um dos dois está em user_ids (só os ids)."""
+
+    @abstractmethod
     async def create(self, requester_id: uuid.UUID, addressee_id: uuid.UUID) -> Friendship: ...
 
     @abstractmethod

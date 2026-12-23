@@ -8,8 +8,10 @@ from app.api.dependencies import (
     GameFriendsServiceDep,
     GameServiceDep,
     IgdbImportServiceDep,
+    SocialServiceDep,
     SteamImportServiceDep,
 )
+from app.domain.schemas.feed import FeedGameRating
 from app.domain.schemas.game import GameCreate, GameResponse, GameUpdate
 from app.domain.schemas.game_friends import GameFriend, GameFriendsSummary
 from app.domain.schemas.igdb_import import (
@@ -19,8 +21,11 @@ from app.domain.schemas.igdb_import import (
     IgdbPlatforms,
     IgdbSearchResult,
 )
+from app.domain.schemas.social import SocialGame, TrendingGame
 from app.domain.schemas.steam_import import GameDraft, SteamImportRequest
 from app.infrastructure.exceptions import NotFoundError
+from app.services.game_friends_service import MAX_FRIENDS_SHOWN
+from app.services.social_service import SocialScope
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -50,18 +55,48 @@ async def search_igdb(
     return await service.search(q)
 
 
+# Também antes de "/{game_id}"
+@router.get("/trending", response_model=list[TrendingGame])
+async def trending_games(
+    service: SocialServiceDep,
+    current_user: CurrentUserFull,
+    days: int = Query(7, ge=1, le=90),
+    limit: int = Query(10, ge=1, le=50),
+    scope: SocialScope = Query("all", description="Comentários de todos ou só dos amigos"),
+) -> list[TrendingGame]:
+    """Jogos com mais comentários nos últimos dias."""
+    return [
+        TrendingGame(
+            game=SocialGame.model_validate(item.game),
+            comment_count=item.comment_count,
+            game_rating=FeedGameRating.model_validate(item.rating),
+        )
+        for item in await service.trending(current_user, days=days, limit=limit, scope=scope)
+    ]
+
+
 @router.get("/{game_id}/friends", response_model=GameFriendsSummary)
 async def game_friends(
-    game_id: uuid.UUID, service: GameFriendsServiceDep, current_user: CurrentUserFull
+    game_id: uuid.UUID,
+    service: GameFriendsServiceDep,
+    current_user: CurrentUserFull,
+    limit: int = Query(MAX_FRIENDS_SHOWN, ge=1, le=100),
 ) -> GameFriendsSummary:
     """Amigos do usuário logado que comentaram ou têm este jogo na lista (aba Amigos)."""
-    result = await service.summary(current_user.id, game_id)
+    result = await service.summary(current_user.id, game_id, limit)
     return GameFriendsSummary(
         friends_total=result.friends_total,
         friend_count=result.friend_count,
         friend_average=result.friend_average,
         playing_now=result.playing_now,
-        friends=[GameFriend.model_validate(f) for f in result.friends],
+        friends=[
+            GameFriend.model_validate(f).model_copy(
+                update={"status": result.statuses.get(f.id), "rating": result.ratings.get(f.id)}
+            )
+            for f in result.friends
+        ],
+        completed_count=result.completed_count,
+        completed_by=[GameFriend.model_validate(f) for f in result.completed_by],
     )
 
 

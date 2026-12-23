@@ -418,7 +418,7 @@ export default function Perfil() {
 
   const since = memberSince(user.createdAt);
   const expertTag = isExpert ? (
-    <View style={[styles.expertTag, { backgroundColor: colors.accent, alignSelf: wide ? "flex-start" : undefined }]}>
+    <View style={[styles.expertTag, { backgroundColor: colors.accent, alignSelf: "flex-start" }]}>
       <Ionicons name="ribbon-outline" size={12} color={colors.onAccent} />
       <Text style={[styles.expertTagText, { color: colors.onAccent }]}>
         Especialista{user.expertiseArea ? ` · ${EXPERT_AREA_LABELS[user.expertiseArea]}` : ""}
@@ -510,6 +510,7 @@ export default function Perfil() {
           </TouchableOpacity>
 
           <View style={styles.identity}>
+            <View style={styles.photoRow}>
             <TouchableOpacity
               onPress={() => changeImage("avatar")}
               // segurar ajusta (ou remove) a foto atual
@@ -533,6 +534,20 @@ export default function Perfil() {
                 )}
               </View>
             </TouchableOpacity>
+            {/* EDITAR — leva aos dados pessoais, mais abaixo nesta tela */}
+            <TouchableOpacity
+              onPress={() => scrollRef.current?.scrollTo({ y: columnY.current + personalDataY.current, animated: true })}
+              style={[styles.editButton, { borderColor: colors.accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Editar perfil"
+            >
+              <Ionicons name="create-outline" size={14} color={colors.accent} />
+              {/* TEXTO EDITÁVEL */}
+              <Text style={[styles.editText, { color: colors.accent }]} maxFontSizeMultiplier={1.3}>
+                Editar
+              </Text>
+            </TouchableOpacity>
+            </View>
 
             <View style={styles.nameRow}>
               {/* Nome com o estilo escolhido na loja (Nomes) */}
@@ -593,21 +608,13 @@ export default function Perfil() {
         </TouchableOpacity>
         )}
 
-        {/* ================= EM DESTAQUE (até 3 jogos no topo do perfil) ================= */}
-        {!wide && (
-        <View style={styles.featured}>
-          <FeaturedGames
-            gameIds={user.featuredGameIds}
-            badgeFor={featuredBadge}
-            onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
-            onEdit={() => setFeaturedOpen(true)}
-          />
-        </View>
-        )}
-
         {/* ================= BADGES EQUIPADAS (até 6) ================= */}
-        <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline">
+        <SectionCard title={`Minhas badges (${equippedCount}/${MAX_SLOTS})`} icon="ribbon-outline"
+          // TEXTO EDITÁVEL — no celular, "Trocar" fica no título
+          action={wide ? undefined : { label: "Trocar", onPress: () => router.push("/badges") }}
+        >
           <BadgeSlots slots={badgeSlots} onPressSlot={() => router.push("/badges")} />
+          {wide && (
           <View style={styles.badgeButtons}>
             <TouchableOpacity
               onPress={() => router.push("/badges")}
@@ -624,7 +631,20 @@ export default function Perfil() {
               <Text style={{ fontSize: 12, color: colors.accent, fontWeight: "600" }}>Ir para a loja</Text>
             </TouchableOpacity>
           </View>
+          )}
         </SectionCard>
+
+        {/* ================= EM DESTAQUE (jogos favoritos) ================= */}
+        {!wide && (
+        <View style={styles.featured}>
+          <FeaturedGames
+            gameIds={user.featuredGameIds}
+            badgeFor={featuredBadge}
+            onOpenGame={(gameId) => router.push(`/jogo/${gameId}`)}
+            onEdit={() => setFeaturedOpen(true)}
+          />
+        </View>
+        )}
 
         {/* ================= PERSONALIZAÇÃO (tema, borda e nome) ================= */}
         <SectionCard title="Personalização" icon="color-palette-outline">
@@ -1005,7 +1025,18 @@ const styles = StyleSheet.create({
   bannerEmpty: { alignItems: "center", gap: 4, opacity: 0.85, marginBottom: 42 },
   bannerHint: { color: "#FFFFFF", fontSize: 11 },
   spinner: { position: "absolute" },
-  identity: { alignItems: "center", paddingHorizontal: 16, paddingBottom: 16, marginTop: -42 },
+  photoRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
+  editButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  editText: { fontSize: 12, fontWeight: "700", paddingVertical: 1 },
+  identity: { paddingHorizontal: 16, paddingBottom: 16, marginTop: -42 },
   cameraBadge: {
     position: "absolute",
     right: 0,
@@ -1040,7 +1071,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   expertTagText: { fontSize: 10, color: "#FFFFFF", fontWeight: "700" },
-  bio: { fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 17 },
+  bio: { fontSize: 12, marginTop: 8, lineHeight: 17 },
   stats: { flexDirection: "row", justifyContent: "space-around", alignSelf: "stretch", marginTop: 14 },
   stat: { alignItems: "center" },
   statValue: { fontSize: 18, fontWeight: "700" },

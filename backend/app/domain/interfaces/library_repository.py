@@ -18,6 +18,11 @@ class AbstractLibraryRepository(ABC):
         """Entradas deste jogo na lista dessas pessoas."""
 
     @abstractmethod
+    async def latest_playing(self, user_ids: list[uuid.UUID], limit: int) -> list[LibraryEntry]:
+        """O jogo mais recente em "Jogando" de cada pessoa (com o jogo carregado),
+        do mais novo para o mais antigo."""
+
+    @abstractmethod
     async def create(
         self, user_id: uuid.UUID, game_id: uuid.UUID, status: LibraryStatus
     ) -> LibraryEntry: ...

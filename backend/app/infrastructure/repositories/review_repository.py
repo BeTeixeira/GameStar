@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, and_, func, not_, or_, select, true
 from sqlalchemy import delete as sql_delete
@@ -38,6 +39,14 @@ def _visible_to(audience: CommentAudience) -> ColumnElement[bool]:
     if not audience.allowed_authors:
         return not_(hidden_author)
     return or_(not_(hidden_author), Review.user_id.in_(audience.allowed_authors))
+
+
+# Comentário que conta como publicado: com texto e de uma conta ativa (com join em User)
+_PUBLISHED = (
+    User.is_active == true(),
+    Review.body.is_not(None),
+    func.length(func.trim(Review.body)) > 0,
+)
 
 
 class ReviewRepository(AbstractReviewRepository):
@@ -172,23 +181,73 @@ class ReviewRepository(AbstractReviewRepository):
         return list(result.scalars().all())
 
     async def list_feed_ids(
-        self, exclude_user_id: uuid.UUID, audience: CommentAudience | None = None
+        self,
+        exclude_user_id: uuid.UUID,
+        audience: CommentAudience | None = None,
+        *,
+        author_ids: list[uuid.UUID] | None = None,
+        experts_only: bool = False,
     ) -> list[uuid.UUID]:
         statement = (
             select(Review.id)
             .join(User, Review.user_id == User.id)
             .where(
                 Review.user_id != exclude_user_id,
-                User.is_active == true(),
-                Review.body.is_not(None),
-                func.length(func.trim(Review.body)) > 0,
+                *_PUBLISHED,
             )
             .order_by(Review.id)
         )
         if audience is not None:
             statement = statement.where(_visible_to(audience))
+        if author_ids is not None:
+            statement = statement.where(Review.user_id.in_(author_ids))
+        if experts_only:
+            statement = statement.where(User.account_type == AccountType.especialista)
         result = await self._session.execute(statement)
         return list(result.scalars().all())
+
+    async def most_commented(
+        self,
+        since: datetime,
+        *,
+        limit: int,
+        audience: CommentAudience,
+        author_ids: list[uuid.UUID] | None = None,
+    ) -> list[tuple[uuid.UUID, int]]:
+        total = func.count(Review.id)
+        statement = (
+            select(Review.game_id, total)
+            .join(User, Review.user_id == User.id)
+            .where(Review.created_at >= since, *_PUBLISHED, _visible_to(audience))
+            .group_by(Review.game_id)
+            .order_by(total.desc(), func.max(Review.created_at).desc(), Review.game_id)
+            .limit(limit)
+        )
+        if author_ids is not None:
+            statement = statement.where(Review.user_id.in_(author_ids))
+        result = await self._session.execute(statement)
+        return [(game_id, count) for game_id, count in result.all()]
+
+    async def experts_by_games(
+        self, game_ids: list[uuid.UUID], *, exclude: list[uuid.UUID], limit: int
+    ) -> list[tuple[uuid.UUID, int]]:
+        if not game_ids:
+            return []
+        total = func.count(Review.id)
+        result = await self._session.execute(
+            select(Review.user_id, total)
+            .join(User, Review.user_id == User.id)
+            .where(
+                Review.game_id.in_(game_ids),
+                Review.user_id.not_in(exclude),
+                User.is_active == true(),
+                User.account_type == AccountType.especialista,
+            )
+            .group_by(Review.user_id)
+            .order_by(total.desc(), Review.user_id)
+            .limit(limit)
+        )
+        return [(user_id, count) for user_id, count in result.all()]
 
     async def ratings_by_game(self, game_id: uuid.UUID) -> list[tuple[int, bool]]:
         result = await self._session.execute(

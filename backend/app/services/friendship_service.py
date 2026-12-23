@@ -11,6 +11,7 @@ from app.infrastructure.exceptions import (
     ForbiddenError,
     NotFoundError,
 )
+from app.services.game_friends_service import accepted_friends, mutual_friend_counts
 from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,11 @@ class FriendshipService:
 
     async def list_requests(self, user_id: uuid.UUID) -> list[Friendship]:
         return await self._repo.list_for_user(user_id, FriendshipStatus.pending)
+
+    async def mutual_counts(self, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
+        """Amigos em comum com o usuário, por pessoa (quem não aparece tem zero)."""
+        friends = await accepted_friends(self._repo, user_id)
+        return await mutual_friend_counts(self._repo, {f.id for f in friends})
 
     async def send_request(self, user_id: uuid.UUID, username: str) -> Friendship:
         """Pede amizade a `username`. Se ele já tinha pedido para o usuário, aceita na hora."""

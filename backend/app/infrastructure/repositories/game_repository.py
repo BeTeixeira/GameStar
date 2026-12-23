@@ -32,6 +32,12 @@ class GameRepository(AbstractGameRepository):
         )
         return result.scalar_one_or_none()
 
+    async def get_many(self, game_ids: list[uuid.UUID]) -> list[Game]:
+        if not game_ids:
+            return []
+        result = await self._session.execute(select(Game).where(Game.id.in_(game_ids)))
+        return list(result.scalars().all())
+
     async def list_unreviewed(self, user_id: uuid.UUID) -> list[tuple[Game, int]]:
         reviewed = select(Review.game_id).where(Review.user_id == user_id)
         result = await self._session.execute(
